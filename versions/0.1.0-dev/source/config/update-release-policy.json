@@ -3,30 +3,18 @@
   "revision": 1,
   "roots": [
     {
-      "keyId": "lnwjud-update-release-2026-11",
+      "keyId": "aion-update-release-2026-12",
       "algorithm": "ecdsa-p256-sha256-p1363",
-      "spkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE0Q59mYP0FlCGukUH5zdv4CdA+ip6KKTNoVneWNMuo5gm7ut03bARkjunlMFO3lxh1a/MtvbXJueP5ThOUeCGA==",
-      "spkiSha256": "23991c089a1c5bd441566b8381b4196e570c80ccfe5c174db555f67595c61ee9",
-      "roles": ["release", "recovery"],
-      "notBefore": "1793577600",
-      "expiresAt": "1856736000",
+      "spkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEx2ZRW+Oh97Edt/p5rjQraV11Shmhnha4DzV3W1uc+46R7Ijwd2SMj5+vuoQzB+P4i08hcTIkANnX67vU+dX/rw==",
+      "spkiSha256": "c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720",
+      "roles": ["release"],
+      "notBefore": "1798011826",
+      "expiresAt": "1861170226",
       "revoked": false,
-      "allowHistoricalRecovery": true
+      "allowHistoricalRecovery": false
     }
   ],
-  "authorities": [
-    {
-      "repository": "https://github.com/engasnm111/lnwjud",
-      "workflow": ".github/workflows/ci.yml",
-      "ref": "refs/heads/main",
-      "builderWorkflowUri": "https://github.com/engasnm111/lnwjud/.github/workflows/update-package-builder.yml@refs/heads/main",
-      "builderDigest": "1ce343b41aa79f9b0f6c9ce10bf32c3201610c16",
-      "buildConfigUri": "https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/main",
-      "buildConfigDigestRule": "source-commit",
-      "issuer": "https://token.actions.githubusercontent.com",
-      "runnerEnvironment": "github-hosted"
-    }
-  ],
+  "authorities": [],
   "verifier": {
     "filename": "gh.exe",
     "version": "2.103.3",

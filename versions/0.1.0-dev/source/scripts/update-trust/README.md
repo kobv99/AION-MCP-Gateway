@@ -2,6 +2,12 @@
 
 This unit implements the exact shared release envelope contract and disposable Node-to-.NET verification fixtures. It does not install, restore, admit an update transaction, provision trust or activate a release workflow.
 
+## AION fork status
+
+The AION fork pins its own public release root in `config/update-release-policy.json`: key ID `aion-update-release-2026-12`, SPKI SHA-256 `c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720`. The matching public key was derived by GitHub Actions run [51277715955](https://github.com/kobv99/AION-MCP-Gateway/actions/runs/51277715955) from the AION environment secret. `authorities` remains empty, and the Desktop release-update channel remains disabled. This establishes an AION trust anchor only; it does not establish an AION builder, signer, release, or working updater.
+
+The inherited update metadata schemas, producer, verifier, scripts and workflow references still bind to lnwjud identities. They are not an AION signing or release pipeline, and no AION update payload is currently accepted. Do not use them to sign or publish AION releases until those identities and the signer/verifier handoff are migrated and reviewed.
+
 Run its tests with `node --test scripts/update-trust/release-envelope.test.mjs scripts/update-trust/pinned-verifier.test.mjs`. The shared `tests/fixtures/update-release/metadata-v1.json` contains only disposable public policy, exact signed envelope bytes and malformed cases. No private test key is retained. Both decoders consume `config/update-release-schema.json`.
 
 ## Hosted receipt OIDC inspection (diagnostic only)
@@ -14,7 +20,7 @@ Run its tests with `node --test scripts/update-trust/release-envelope.test.mjs s
 
 **This is verifier supply preparation, not production verifier enrollment.** The embedded policy still has `authorities=[]` and a fixed SHA-256/version pin for `gh.exe`; the packaged verifier is staged at a pinned fixed path, but signer/verifier isolation, complete native ownership, authenticated production signing, trusted installation, relaunch and rollback remain unproven. Do not enroll source authorities or enable the updater solely because this verifier was provisioned.
 
-Production policy is the fixed tracked `config/update-release-policy.json`. It currently pins one P-256 public release/recovery root, but `authorities` is empty while `verifier` pins the reviewed GitHub CLI 2.103.3 executable SHA-256 (`d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd`), so `requireConfigured` still refuses production signing. On 7 November 2026, the protected-main public-key inspection [run 42354119977](https://github.com/engasnm111/lnwjud/actions/runs/42354119977) derived SPKI SHA-256 `23991c089a1c5bd441566b8381b4196e570c80ccfe5c174db555f67595c61ee9` from the protected environment secret, matching the tracked public root. The private key was not disclosed; matching a public key does not prove independent signer/verifier isolation or authorize installation. The producer accepts no policy, root, verifier path, saved verification-result JSON or `verified` override. Empty authority fails `RELEASE_TRUST_UNCONFIGURED` before inputs or the signing secret are read.
+The tracked AION policy has `authorities: []` and pins the reviewed GitHub CLI 2.103.3 verifier digest (`d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd`), so `requireConfigured` refuses production signing. Historical lnwjud workflow evidence and its public key do not authorize AION releases. The AION root public-key bootstrap did not disclose the private key and did not sign an artifact. The inherited producer still rejects empty authority with `RELEASE_TRUST_UNCONFIGURED` before it reads signing inputs or the signing secret.
 
 The CLI takes exactly these name/value pairs:
 
