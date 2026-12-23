@@ -12,6 +12,7 @@
 **/playwright-report/
 **/full-runtime-smoke-*/
 **/artifacts/build-cache/
+**/artifacts/build-tools/
 **/artifacts/**/*.exe
 **/portable-data.json
 **/*.lnk
