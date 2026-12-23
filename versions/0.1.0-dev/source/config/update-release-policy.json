@@ -1,0 +1,41 @@
+{
+  "protocol": 1,
+  "revision": 1,
+  "roots": [
+    {
+      "keyId": "lnwjud-update-release-2026-11",
+      "algorithm": "ecdsa-p256-sha256-p1363",
+      "spkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE0Q59mYP0FlCGukUH5zdv4CdA+ip6KKTNoVneWNMuo5gm7ut03bARkjunlMFO3lxh1a/MtvbXJueP5ThOUeCGA==",
+      "spkiSha256": "23991c089a1c5bd441566b8381b4196e570c80ccfe5c174db555f67595c61ee9",
+      "roles": ["release", "recovery"],
+      "notBefore": "1793577600",
+      "expiresAt": "1856736000",
+      "revoked": false,
+      "allowHistoricalRecovery": true
+    }
+  ],
+  "authorities": [
+    {
+      "repository": "https://github.com/engasnm111/lnwjud",
+      "workflow": ".github/workflows/ci.yml",
+      "ref": "refs/heads/main",
+      "builderWorkflowUri": "https://github.com/engasnm111/lnwjud/.github/workflows/update-package-builder.yml@refs/heads/main",
+      "builderDigest": "1ce343b41aa79f9b0f6c9ce10bf32c3201610c16",
+      "buildConfigUri": "https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/main",
+      "buildConfigDigestRule": "source-commit",
+      "issuer": "https://token.actions.githubusercontent.com",
+      "runnerEnvironment": "github-hosted"
+    }
+  ],
+  "verifier": {
+    "filename": "gh.exe",
+    "version": "2.103.3",
+    "sha256": "d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd"
+  },
+  "limits": {
+    "maximumValiditySeconds": "31536000",
+    "maximumFutureSkewSeconds": "300",
+    "maximumPackageBytes": "2147483648",
+    "maximumProvenanceBytes": "1048576"
+  }
+}

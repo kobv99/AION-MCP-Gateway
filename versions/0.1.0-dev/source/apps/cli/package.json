@@ -1,0 +1,28 @@
+{
+  "name": "@aion/cli",
+  "version": "0.1.0-dev",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aion/application": "workspace:*",
+    "@aion/audit": "workspace:*",
+    "@aion/capabilities": "workspace:*",
+    "@aion/codex": "workspace:*",
+    "@aion/domain": "workspace:*",
+    "@aion/extensions": "workspace:*",
+    "@aion/mcp-server": "workspace:*",
+    "@aion/permissions": "workspace:*",
+    "@aion/shared": "workspace:*",
+    "@aion/storage": "workspace:*",
+    "@aion/workspace": "workspace:*"
+  },
+  "scripts": {
+    "test": "vitest run --fileParallelism=false",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --outDir dist"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.0.0"
+  }
+}

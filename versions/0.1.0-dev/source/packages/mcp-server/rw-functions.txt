@@ -1,0 +1,91 @@
+import {randomUUID} from 'node:crypto'
+const checkpoints=new Map()
+let index=null
+const hash=text=>createHash('sha256').update(text).digest('hex')
+function update(name,old,next){
+ check(create&&old!==next&&Buffer.byteLength(next)<=65536&&read({path:name}).content===old)
+ const tmp=path.join(root,'.aion-'+randomUUID()+'.tmp')
+ fs.writeFileSync(tmp,next,{flag:'wx'})
+ try{
+  check(read({path:name}).content===old)
+  fs.renameSync(tmp,file(name))
+ }catch(e){fs.unlinkSync(tmp);throw e}
+ index=null
+ const id=randomUUID()
+ checkpoints.set(id,{path:name,before:old,after:hash(next)})
+ if(checkpoints.size>32)checkpoints.delete(checkpoints.keys().next().value)
+ return {path:name,checkpointId:id,bytes:Buffer.byteLength(next)}
+}
+function notes(){
+ return entries().map(f=>({...f,text:read(f).content}))
+}
+function symbols(n,a){
+ const results=[]
+ for(const {path,text} of notes()){
+  const lines=text.split('\n')
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i]
+   const m=line.match(/^\s*(?:export\s+)?(?:async\s+)?(class|interface|type|enum|function|const|let|var|def|struct)\s+([a-zA-Z_$][\w$]*)/)
+   if(n==='find_references'){
+    check(a.query)
+    if(!line.includes(a.query))continue
+   }else{
+    if(!m||a.query&&!m[2].includes(a.query))continue
+    if(n==='type_search'&&!['class','type','interface','enum','struct'].includes(m[1]))continue
+   }
+   results.push({path,line:i+1,text:line.slice(0,260)})
+   if(results.length>=Math.min(a.limit??80,200))return {results}
+  }
+ }
+ return {results}
+}
+function advanced(n,a){
+ check(!a.writerLease&&!a.goalLease&&!a.engineeringTask)
+ switch(n){
+ case 'edit_file':{
+  check(a.oldText.length>0)
+  const old=read(a).content
+  const parts=old.split(a.oldText)
+  check(parts.length-1===(a.expectedOccurrences??1)&&parts.length>1)
+  check((parts.length-1)*a.newText.length<=65536)
+  return update(a.path,old,parts.join(a.newText))
+ }
+ case 'restore_checkpoint':{
+  const c=checkpoints.get(a.checkpointId)
+  check(c)
+  const old=read(c).content
+  check(hash(old)===c.after)
+  const result=update(c.path,old,c.before)
+  checkpoints.delete(a.checkpointId)
+  return result
+ }
+ case 'list_checkpoints':return {scope:'session',items:[...checkpoints].reverse().slice(0,a.limit??32).map(([checkpointId,c])=>({checkpointId,path:c.path}))}
+ case 'recovery_status':check(!a.goalId);return {scope:'session',checkpoints:checkpoints.size}
+ case 'workspace_index':{
+  check(!a.includeIgnored)
+  index=notes().map(({path,text})=>({path,digest:hash(text),lines:text.split('\n').length}))
+  return {files:index}
+ }
+ case 'workspace_index_status':case 'cache_stats':return {indexed:index!==null,files:index?.length??0,scope:'session',bytes:Buffer.byteLength(JSON.stringify(index??[]))}
+ case 'workspace_index_stop':index=null;return {indexed:false}
+ case 'context_ranking':{
+  check(a.query)
+  const ranked=notes().map(({path,text})=>({path,hits:text.toLowerCase().split(a.query.toLowerCase()).length-1})).filter(x=>x.hits).sort((a,b)=>b.hits-a.hits)
+  return {ranked:ranked.slice(0,a.limit??128)}
+ }
+ case 'symbol_search':case 'find_definition':case 'type_search':case 'find_references':return symbols(n,a)
+ case 'discover_tests':return {files:entries().filter(x=>/(^|[._-])(test|tests|spec)[._-]/i.test(x.path)&&(!a.query||x.path.includes(a.query)))}
+ case 'import_graph':{
+  check(!a.path||a.path==='.')
+  const edges=[]
+  for(const {path,text} of notes()){
+   for(const m of text.matchAll(/^\s*(?:import|export)\s+(?:[^'";\n]*?\s+from\s+)?['"]([^'"\n]+)['"]/gm)){
+    edges.push({from:path,to:m[1].slice(0,256)})
+    if(edges.length>=500)return {edges,truncated:true}
+   }
+  }
+  return {edges}
+ }
+ default:throw Error('DENIED')
+ }
+}

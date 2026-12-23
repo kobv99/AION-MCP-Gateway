@@ -1,0 +1,99 @@
+import {ToolRegistry} from './dist/tool-registry.js'
+import fs from 'node:fs'
+import path from 'node:path'
+import {createHash} from 'node:crypto'
+import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtime.ts'
+import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+import {randomBytes} from 'node:crypto'
+async function openApplication(){
+ const data=path.resolve(__dirname,'../Runtime')
+ check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+ const key=path.join(data,'checkpoint.key')
+ if(!fs.existsSync(key))fs.writeFileSync(key,randomBytes(32),{flag:'wx'})
+ const workspace={id:'aion',displayName:'AION Workspace',rootPath:root,realRootPath:root,createdAt:new Date().toISOString()}
+ const db=new SqliteDatabase(path.join(data,'aion.sqlite'),{backupDirectory:path.join(data,'backups')})
+ try{
+  const repo=new SqliteWorkspaceRepository(db)
+  const existing=await repo.get('aion')
+  if(!existing)await repo.insert(workspace)
+  else if(existing.realRootPath!==root)throw Error('Workspace path mismatch')
+  const settings=new SqliteSettingsRepository(db)
+  for(const [k,v] of [
+    [STDIO_ALLOWED_ROOTS_SETTING_KEY,root],[STDIO_PERMISSION_PROFILE_SETTING_KEY,'custom'],
+    [STDIO_STRICT_ROOTS_SETTING_KEY,'true'],[UNRESTRICTED_SETTING_KEY,'false'],
+    [USER_SETTING_KEYS.stdioFullBypassAll,'false'],
+    [USER_SETTING_KEYS.customPermissionProfile,JSON.stringify({read:'ALLOW',write:'ALLOW',execute:'DENY',dangerous:'DENY',allowedExecutables:[]})],
+    ['extensions',JSON.stringify({mode:'allowlist',enabledServers:[]})]
+  ])settings.set(k,v)
+ }finally{db.close()}
+ const runtime=createStdioMcpRuntime(data,workspace,false,{portableAion:true,permissionProfile:create?'custom':'safe',strictAllowedRoots:[root],fullBypassAll:false,checkpointEncryptionKey:fs.readFileSync(key)})
+ await runtime.activityReady
+ const policy=runtime.persistedSecurityPolicyProvider()
+ const permissions=runtime.profileProvider().defaults
+ check(policy.strictRoots&&policy.allowedRoots.length===1&&policy.allowedRoots[0]===root&&!policy.fullBypassAll&&!policy.unrestricted&&permissions.EXECUTE!=='ALLOW'&&permissions.DANGEROUS==='DENY')
+ const registry=new ToolRegistry(runtime.services,runtime.actor,{
+  codexToolsEnabled:false,profileProvider:runtime.profileProvider,activityTracker:runtime.activityTracker,activeWorkspaceScopeProvider:runtime.activeWorkspaceScopeProvider,
+  allowAiDeleteProvider:()=>false,hostMutationApprovalProvider:async()=>false,
+  toolAvailabilitySnapshotProvider:()=>runtime.toolAvailabilityService.snapshot()
+ })
+ check(registry.listAll().length===299)
+ return {registry,runtime}
+}
+
+const root=path.resolve(__dirname,'../Workspace')
+const create=process.argv[2]==='--read-write'
+function check(b){if(!b)throw Error('DENIED')}
+function boundary(){
+ check(process.permission?.has('fs.read',root)&&!process.permission.has('child')&&!process.permission.has('fs.read',path.resolve(root,'../Data')))
+ check(!fs.lstatSync(root).isSymbolicLink()&&fs.realpathSync.native(root).toLowerCase()===root.toLowerCase())
+}
+function valid(name){
+ return typeof name==='string'&&/^[a-z0-9_-][a-z0-9_.-]{0,90}\.(txt|md|json|csv|log)$/i.test(name)&&!/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(name)
+}
+function file(name){check(valid(name));return path.join(root,name)}
+function inspect(name){
+ const s=fs.lstatSync(file(name))
+ check(s.isFile()&&s.nlink===1&&!s.isSymbolicLink()&&s.size<=65536)
+ return s
+}
+import {startMcpStdio} from './dist/stdio.js'
+import {approved} from './native-policy.mjs'
+function accepts(name,a){
+ try{
+  boundary()
+  check(!a.workspaceId||a.workspaceId==='aion')
+  check(!a.includeIgnored&&!a.overwriteExisting&&!a.writerLease&&!a.goalLease&&!a.engineeringTask)
+  check(!a.command&&!a.executable&&!a.server&&!a.url)
+  if(name==='workspace_path_preflight')check(a.path===root)
+  else if(a.path!==undefined&&a.path!=='.')file(a.path)
+  if(name==='workflow_prepare')check(a.templateId==='project-check'&&a.inputs.projectPath===root&&Object.keys(a.inputs).length===2&&a.inputs.focus==='build')
+  if(a.sourcePath!==undefined)inspect(a.sourcePath)
+  if(a.destinationPath!==undefined)file(a.destinationPath)
+  if(a.files!==undefined){
+   check(Array.isArray(a.files)&&a.files.length<=8)
+   for(const item of a.files)inspect(typeof item==='string'?item:item.path)
+  }
+  if(a.content!==undefined)check(Buffer.byteLength(a.content)<=65536)
+  if(['read_file','edit_file','read_file_page'].includes(name))inspect(a.path)
+  return true
+ }catch{return false}
+}
+async function run(){
+ boundary()
+ const {registry,runtime}=await openApplication()
+ const allowed=new Set(registry.list().filter(t=>approved.includes(t.name)&&(t.permission==='READ'||(create&&t.permission==='WRITE'))).map(t=>t.name))
+ const prior=JSON.stringify(runtime.persistedSecurityPolicyProvider())
+ process.stdin.once('end',()=>void runtime.close())
+ startMcpStdio({
+  services:runtime.services,actor:runtime.actor,activityTracker:runtime.activityTracker,
+  codexToolsEnabled:false,ponytailModeProvider:()=>runtime.ponytailMode,
+  profileProvider:runtime.profileProvider,authorizationModeProvider:()=> 'standard',
+  invocationGuardProvider:()=>JSON.stringify(runtime.persistedSecurityPolicyProvider())===prior?undefined:'Policy changed. Reconnect.',
+  allowAiDeleteProvider:()=>false,hostMutationApprovalProvider:async()=>false,
+  destructivePolicyProvider:runtime.destructivePolicyProvider,activeWorkspaceScopeProvider:runtime.activeWorkspaceScopeProvider,
+  toolAvailabilitySnapshotProvider:()=>runtime.toolAvailabilityService.snapshot(),
+  portableBoundary:{tools:allowed,accepts}
+ })
+}
+run().catch(e=>{console.error(e.message);process.exit(1)})

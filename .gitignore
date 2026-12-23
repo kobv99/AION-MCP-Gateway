@@ -1,0 +1,17 @@
+**/node_modules/
+**/dist/
+**/.codex/
+**/.worktrees/
+**/.local-artifacts/
+**/.superpowers/
+**/.kilo/
+**/.turbo/
+**/.cache/
+**/coverage/
+**/test-results/
+**/playwright-report/
+**/full-runtime-smoke-*/
+**/artifacts/build-cache/
+**/artifacts/**/*.exe
+**/portable-data.json
+**/*.lnk

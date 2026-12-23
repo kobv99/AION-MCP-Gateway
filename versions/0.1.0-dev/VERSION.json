@@ -1,0 +1,38 @@
+{
+  "product": "AION MCP Gateway",
+  "version": "0.1.0-dev",
+  "copiedFrom": "prior workspace: AION-MCP-Gateway/aion-mcp-gateway/src",
+  "sourceCommit": null,
+  "sourceCommitNote": "No committed source revision was available in the original workspace.",
+  "copiedAtLocal": "2026-12-23T10:09:37+07:00",
+  "sourceFileCount": 1581,
+  "sourceBytes": 22381443,
+  "keyFileSHA256": {
+    "package.json": "8A59107E9EAC309CCA13776EF800438EDFFA1CEC9A2A966B486A70C59B40A302",
+    "pnpm-lock.yaml": "954B9B393FD0A034B38D9039975D6EA426133C2CD769097220630A659B711FC8",
+    "LICENSE": "7F0D9620F4FCE409FC42904053A11465D65B9C1532E2DD1B8F19445F708C18A9",
+    "THIRD_PARTY_NOTICES.md": "CB2829322E5098E441DC8A204D66B240616A202FA919811B742A2D35A2ED6FC2",
+    "AGENTS.md": "442A4BD8FA67BBE48100B59ACBD5BD9B339644A742A6DBE996796942B8775D80",
+    "apps/desktop/package.json": "A2CA527A39451C8DBC313722AA5528AC42732263724F61794B1E63C4B21F85C0"
+  },
+  "buildCacheDirectory": "artifacts/build-cache/source",
+  "buildCacheFileCount": 3931,
+  "buildCacheBytes": 1726472710,
+  "excludedFromSource": [
+    "node_modules",
+    "all generated dist folders",
+    "local .codex state",
+    "temporary smoke-test workspace",
+    "native bin, obj, and artifacts outputs",
+    "generated desktop build caches and downloaded verifier executables",
+    "apps/desktop/portable-data.json local runtime data",
+    "local .env overrides"
+  ],
+  "priorPortableBuild": {
+    "path": "artifacts/previous-build/AION-MCP-Gateway-Portable-0.1.0-dev.exe",
+    "originalBuildTimeLocal": "2026-12-22T15:40:35+07:00",
+    "sizeBytes": 222795226,
+    "sha256": "5732704FF6A8BF8F572D2566BFBEE879E66DDA73C1D41E4E1F0DC27971C364C2",
+    "status": "Previously produced binary; source correspondence was not verified during migration."
+  }
+}

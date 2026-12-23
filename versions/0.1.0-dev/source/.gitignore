@@ -1,0 +1,150 @@
+# Dependencies & Package Managers
+node_modules/
+.worktrees/
+.pnpm-store/
+
+# Build & Compilation
+# Linker-generated Windows N-API import library at the repository root.
+/pin.lib
+# Locally provisioned, externally signed GitHub CLI verifier (never commit a binary).
+/tools/update-attestation/gh.exe
+# GitHub CLI may write a local device ID beside the staged verifier; never track it.
+/tools/update-attestation/GitHub CLI/
+dist/
+build/
+!apps/desktop/build/
+!apps/desktop/build/**
+apps/desktop/build/*.cjs
+apps/desktop/build/*.cmd
+apps/desktop/build/*.mjs
+apps/desktop/build/*.sh
+apps/desktop/build/*.exe
+native/linux-host/target/
+native/macos-host/.build/
+native/windows-secret-migrator/bin/
+native/windows-secret-migrator/obj/
+native/windows-containment-helper/obj/
+native/windows-containment-helper/bin/
+native/windows-containment-helper/tests/obj/
+native/windows-containment-helper/tests/bin/
+native/windows-ocr/bin/
+native/windows-ocr/obj/
+native/update-worker/bin/
+native/update-worker/obj/
+native/update-worker/tests/bin/
+native/update-worker/tests/obj/
+native/windows-update-launcher/bin/
+native/windows-update-launcher/obj/
+*.tsbuildinfo
+*.tsbuildinfo.*
+*.last-run.json
+
+# Test & Coverage
+# Local audit and verification evidence; published release assets remain separate.
+.audit/
+coverage/
+test-results/
+artifacts/
+.local-artifacts/
+# Legacy Remote MCP test fixture path; tests now use the OS temp directory.
+apps/desktop/unused/
+
+# Environment Variables & Secrets
+.env
+.env.*
+.env.local
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+.ssh/
+.aws/
+credentials.json
+
+# Local Databases & Storage
+.lnwjud/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Logs & Diagnostics
+*.log
+lnwjud-*-logs.txt
+logs/
+diagnostics/
+
+# Scratch & Codebase Dumps
+repomix-output.xml
+scripts/analyze_*.py
+scripts/audit_*.py
+docs/
+!docs/
+docs/*
+!docs/CHATGPT_LONG_SESSION.md
+!docs/USAGE_TH.md
+!docs/PONYTAIL.md
+!docs/mcp/
+docs/mcp/*
+!docs/mcp/MCP_TASKS.md
+!docs/architecture/
+docs/architecture/*
+!docs/architecture/UPGRADE_ARCHITECTURE.md
+!docs/architecture/TOOL_CONTRACT.md
+!docs/architecture/ROADMAP_PHASE_STATUS.md
+!docs/architecture/MUTATION_SAFETY_MATRIX.md
+!docs/architecture/WINDOWS_NATIVE_HELPER_SECURITY_REVIEW_2026_10_23.md
+!docs/architecture/FILE_PUBLICATION_CONTRACT_V5_9_0.md
+!docs/architecture/MULTI_WORKSPACE_CONCURRENCY.md
+!docs/architecture/PERSISTENT_OPENAI_TUNNEL_RUNTIME.md
+!docs/architecture/PLATFORM_SUPPORT.md
+!docs/codebase/
+docs/codebase/*
+!docs/codebase/*.md
+docs/roadmap/
+!docs/development/
+docs/development/*
+!docs/development/OPENAI_TUNNEL_LOCAL_CONTINUITY.md
+!docs/development/PACKAGING_WINDOWS.md
+!docs/development/RELEASE_PROCESS.md
+!docs/development/RELEASE_CHECKLIST.md
+!docs/development/WINDOWS_DEFENDER_FALSE_POSITIVE.md
+!docs/development/SCHEDULED_CONTINUATION_CAPABILITY_EVIDENCE.md
+!docs/development/WINDOWS_DESKTOP_RUNTIME_IDENTITY.md
+!docs/NATIVE_PROVIDER_DEVELOPMENT.md
+!docs/INSTALL_MACOS.md
+!docs/INSTALL_LINUX.md
+apps/desktop/build/packaged-runtime-evidence.json
+apps/desktop/build/platform-verification-*.json
+apps/desktop/build/capability-bridge/
+apps/desktop/build/native-host/
+apps/desktop/build/native-containment/
+apps/desktop/build/update-worker/
+apps/desktop/build/update-launcher/
+!docs/benchmarks/
+docs/benchmarks/*
+!docs/benchmarks/BASELINE.md
+!docs/benchmarks/PHASE-01.md
+!docs/benchmarks/PHASE-02.md
+!docs/benchmarks/PHASE-03.md
+!docs/benchmarks/PHASE-05.md
+
+# IDE, Editor & Local Agent Settings
+.cursor/
+.serena/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+lnwjud-incident.json
+.codegraph
+apps/desktop/build/tunnel-client/
+apps/desktop/build/runtime-tools/
+apps/desktop/build/ecc-runtime/
+apps/desktop/build/vendor/
+.tmp

@@ -1,0 +1,42 @@
+/* AION desktop surfaces. Keep the existing navigation and view hierarchy. */
+:root { --muted:#a2b5cc; --border: #284158; --border-subtle: #20344c; --border-hover: #4dbfae; --gold-glow: #55e1cd24; }
+.titlebar-logo { width:22px; height:22px; border-radius:5px }
+.titlebar-title { background:none; color:#f1fbff; -webkit-text-fill-color:currentColor; font-weight:700; letter-spacing:.09em; white-space:nowrap }
+.titlebar-title span { font-weight:500; color:#9cb4ce; letter-spacing:0; margin-left:3px }
+.sidebar { background:linear-gradient(180deg,#0c1c30,#081422 76%); border-right:1px solid #21344b }
+.sidebar-nav { gap:4px }
+.sidebar-nav .nav-item { border:1px solid transparent; border-radius:8px; padding:9px 12px; display:flex; align-items:center; gap:11px; line-height:1.45; color:#b8c9de }
+.sidebar-nav .nav-item::before { content:""; height:6px; width:6px; flex:0 0 6px; border:1px solid #63809d; border-radius:2px; transform:rotate(45deg) }
+.sidebar-nav .nav-item:hover { background:#172d44; color:#f7fcff }
+.sidebar-nav .nav-item.active { background:#10363f; color:#a0ffed; border-color:#24545c; box-shadow:none }
+.sidebar-nav .nav-item.active::before { border-color:#51e3c5; background:#51e3c5; box-shadow:0 0 10px #51e3c55c }
+.sidebar-nav .nav-item:focus-visible { outline:2px solid #8ae7ff; outline-offset:1px }
+@media(max-width:680px){.titlebar-title span {display:none}}
+
+/* Portable surfaces across all routes */
+.main-content {background:radial-gradient(ellipse at 85% 0%,#112e47,transparent 52%),#081422}
+body :is(.panel,.page-header,.modal,.dialog,[role=dialog]) {background:#102237;border:1px solid #27435b;border-radius:14px;box-shadow:0 6px 22px #030c182e}
+body :is(.panel,.page-header) h2,body h1 {color:#e8f8ff;letter-spacing:0}
+body .main-content :is(input:not([type=checkbox],[type=radio]),textarea,select) {background:#09192c;color:#e0f4ff;border-color:#345571;border-radius:8px}
+body .main-content :is(button, a):focus-visible {outline:2px solid #8af8dd;outline-offset:2px}
+body .main-content button:not(:disabled):hover {border-color:#6fe6d3}
+body .main-content button.primary {background:#65e6cc;color:#072634;border:1px solid #92f9dc;box-shadow:none}
+body .main-content th {background:#142e48;color:#abe0fa}
+body .main-content tbody tr:hover {background:#19344a}
+body .main-content :is(pre,code) {color:#a2f3de;background-color:#081a2d}
+body .main-content button:disabled {opacity:.54}
+body .main-content :is(.tabs,[role=tablist]) button[aria-selected=true] {color:#87ffe2;background:#123d46;border-color:#387571}
+body .main-content :is(.badge,.pill-badge) {border-radius:7px}
+body .custom-titlebar {background:#09192a;border-bottom:1px solid #224059}
+body .titlebar-drag-region:after {content:"PORTABLE  /  LOCAL";color:#8aefd5;font:600 10px 'Segoe UI';letter-spacing:.1em;margin-left:12px}
+body .agent-prism img.agent-prism-art {width:78%;height:78%;object-fit:contain;border-radius:24%;filter:none;animation:none;box-shadow:0 0 22px #49d9ca25}
+.aion-access{padding:16px 20px;border:1px solid #2a686d;background:#0e2b37;border-radius:14px;margin:10px 0 16px;color:#d7f6ff}
+.aion-access strong,.aion-access summary{color:#83f5d9}
+.aion-access summary{cursor:pointer;font-weight:600}
+.aion-access p,.aion-access details{margin:6px 0}
+.aion-access small{color:#acbfd4}
+.aion-access code{overflow-wrap:anywhere;line-height:1.8}
+.runtime-controls{display:grid;grid-template-columns:minmax(170px,1fr) minmax(140px,2fr) auto;gap:10px}
+.runtime-controls :is(input,button,select){padding:8px 12px;min-width:0;border-radius:8px}
+.aion-access pre{padding:10px 14px;max-height:160px;overflow:auto;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+
