@@ -172,16 +172,20 @@ jobs:
             prerelease_args+=(--prerelease)
           fi
           release_json="$RUNNER_TEMP/aion-release.json"
-          releases_json="$RUNNER_TEMP/aion-releases.json"
-          # Drafts appear in the authenticated release list; the REST tag lookup and git tag ref only exist after publishing.
-          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_json"
-          if jq -e --arg tag "$tag" 'any(.[]; .tag_name == $tag)' "$releases_json" >/dev/null; then
-            jq -er --arg tag "$tag" '[.[] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("duplicate release tag") end' "$releases_json" > "$release_json"
-            if [[ "$(jq -r '.draft' "$release_json")" != true ]]; then
-              echo "Release ${tag} is already published; published version tags are immutable." >&2
-              exit 1
-            fi
-          else
+          release_lookup_json="$RUNNER_TEMP/aion-release-lookup.json"
+          repository_owner="${GITHUB_REPOSITORY%%/*}"
+          repository_name="${GITHUB_REPOSITORY#*/}"
+          release_query='query($owner:String!, $name:String!, $tagName:String!) { repository(owner:$owner,name:$name) { release(tagName:$tagName) { databaseId tagName isDraft isPrerelease } } }'
+          lookup_release() {
+            gh api graphql \
+              -f query="$release_query" \
+              -f owner="$repository_owner" \
+              -f name="$repository_name" \
+              -f tagName="$tag" > "$release_lookup_json"
+          }
+
+          lookup_release
+          if ! jq -e --arg tag "$tag" '.data.repository.release != null and .data.repository.release.tagName == $tag' "$release_lookup_json" >/dev/null; then
             gh release create "$tag" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
@@ -189,10 +193,23 @@ jobs:
               --notes-file "$notes_file" \
               --draft \
               "${prerelease_args[@]}"
-            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_json"
-            jq -er --arg tag "$tag" '[.[] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("draft release was not returned") end' "$releases_json" > "$release_json"
+            found_release=false
+            for attempt in 1 2 3 4 5; do
+              lookup_release
+              if jq -e --arg tag "$tag" '.data.repository.release != null and .data.repository.release.tagName == $tag' "$release_lookup_json" >/dev/null; then
+                found_release=true
+                break
+              fi
+              sleep 2
+            done
+            if [[ "$found_release" != true ]]; then
+              echo "GitHub did not return the newly created draft release ${tag}." >&2
+              exit 1
+            fi
           fi
 
+          release_id="$(jq -er '.data.repository.release.databaseId | select(type == "number" and . > 0)' "$release_lookup_json")"
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}" > "$release_json"
           release_id="$(jq -er '.id | select(type == "number" and . > 0)' "$release_json")"
           if [[ ! "$release_id" =~ ^[1-9][0-9]*$ ]]; then
             echo 'Created draft release did not return a valid release id.' >&2
