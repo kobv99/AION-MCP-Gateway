@@ -171,9 +171,12 @@ jobs:
             is_prerelease=true
             prerelease_args+=(--prerelease)
           fi
-          release_endpoint="repos/${GITHUB_REPOSITORY}/releases/tags/${tag}"
           release_json="$RUNNER_TEMP/aion-release.json"
-          if gh api "$release_endpoint" > "$release_json" 2>/dev/null; then
+          releases_json="$RUNNER_TEMP/aion-releases.json"
+          # Drafts appear in the authenticated release list; the REST tag lookup and git tag ref only exist after publishing.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_json"
+          if jq -e --arg tag "$tag" 'any(.[]; .tag_name == $tag)' "$releases_json" >/dev/null; then
+            jq -er --arg tag "$tag" '[.[] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("duplicate release tag") end' "$releases_json" > "$release_json"
             if [[ "$(jq -r '.draft' "$release_json")" != true ]]; then
               echo "Release ${tag} is already published; published version tags are immutable." >&2
               exit 1
@@ -186,7 +189,8 @@ jobs:
               --notes-file "$notes_file" \
               --draft \
               "${prerelease_args[@]}"
-            gh api "$release_endpoint" > "$release_json"
+            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_json"
+            jq -er --arg tag "$tag" '[.[] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("draft release was not returned") end' "$releases_json" > "$release_json"
           fi
 
           release_id="$(jq -er '.id | select(type == "number" and . > 0)' "$release_json")"
@@ -198,14 +202,9 @@ jobs:
             echo "Draft release ${tag} has the wrong prerelease classification." >&2
             exit 1
           fi
-
-          tag_ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object | [.type, .sha] | @tsv')"
-          IFS=$'\t' read -r tag_type tag_sha <<< "$tag_ref"
-          if [[ "$tag_type" == tag ]]; then
-            tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_sha}" --jq '.object.sha')"
-          fi
-          if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
-            echo "Release tag ${tag} does not point to the source commit being published." >&2
+          release_target="$(jq -r '.target_commitish' "$release_json")"
+          if [[ "$release_target" != "$GITHUB_SHA" ]]; then
+            echo "Draft release ${tag} targets ${release_target}, expected ${GITHUB_SHA}. Delete the stale draft before retrying." >&2
             exit 1
           fi
 
@@ -220,7 +219,7 @@ jobs:
             "$manifest" \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
-          gh api "$release_endpoint" \
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}" \
             | jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true and any(.assets[]; .name == "AION-RELEASE.json") and any(.assets[]; .name == "latest.yml")' >/dev/null
 
           if [[ "$version" == *-* ]]; then
@@ -229,6 +228,15 @@ jobs:
             gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" -F draft=false -F prerelease=false -f make_latest=true >/dev/null
           fi
 
-          gh api "$release_endpoint" \
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}" \
             | jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and any(.assets[]; .name == "AION-RELEASE.json") and any(.assets[]; .name == "latest.yml")' >/dev/null
+          tag_ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object | [.type, .sha] | @tsv')"
+          IFS=$'\t' read -r tag_type tag_sha <<< "$tag_ref"
+          if [[ "$tag_type" == tag ]]; then
+            tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_sha}" --jq '.object.sha')"
+          fi
+          if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+            echo "Published release tag ${tag} does not point to the source commit being published." >&2
+            exit 1
+          fi
           echo "Published ${tag} with the signed AION manifest and Windows updater feed."
