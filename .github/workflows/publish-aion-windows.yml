@@ -42,6 +42,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Install cosign v3.1.3 for dependency provenance verification
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.1.3
+
       - name: Set up pnpm 10.15.0
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
