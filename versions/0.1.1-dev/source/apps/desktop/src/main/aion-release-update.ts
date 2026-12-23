@@ -64,9 +64,9 @@ function parseVersion(value: unknown): { readonly major: bigint; readonly minor:
   const match = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[A-Za-z-][0-9A-Za-z-]*))*))?$/.exec(value);
   if (match === null) refuse('AION_UPDATE_RELEASE_VERSION_INVALID');
   return {
-    major: BigInt(match[1]),
-    minor: BigInt(match[2]),
-    patch: BigInt(match[3]),
+    major: BigInt(match[1]!),
+    minor: BigInt(match[2]!),
+    patch: BigInt(match[3]!),
     prerelease: match[4] === undefined ? null : match[4].split('.'),
   };
 }
@@ -83,8 +83,8 @@ function compareVersions(left: string, right: string): number {
   }
   const count = Math.min(a.prerelease.length, b.prerelease.length);
   for (let index = 0; index < count; index++) {
-    const first = a.prerelease[index];
-    const second = b.prerelease[index];
+    const first = a.prerelease[index]!;
+    const second = b.prerelease[index]!;
     if (first === second) continue;
     const firstNumeric = /^(?:0|[1-9][0-9]*)$/.test(first);
     const secondNumeric = /^(?:0|[1-9][0-9]*)$/.test(second);

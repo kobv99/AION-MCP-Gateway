@@ -1620,9 +1620,11 @@ let updateCheckAttempt = 0;
 const initializationUpdateChecks = new UpdateCheckInitializationQueue();
 const windowsDistribution = detectWindowsDistribution(app.isPackaged);
 const updaterDistribution = detectUpdaterDistribution(app.isPackaged, process.platform, process.env);
-const AION_RELEASE_UPDATE_CHANNEL_ENABLED = process.platform === 'win32'
-  && process.arch === 'x64'
-  && updaterDistribution === 'installer';
+function isAionReleaseUpdateChannelEnabled(): boolean {
+  return process.platform === 'win32'
+    && process.arch === 'x64'
+    && updaterDistribution === 'installer';
+}
 let platformDownloadExtension: PlatformReleaseExtension | null = null;
 let platformDownload: PlatformReleaseDownload | null = null;
 const platformCompatibility = platformCompatibilityProfile(process.platform, os.release(), process.arch);
@@ -1826,7 +1828,7 @@ function requestUpdateCheck(source: UpdateCheckSource): UpdateStatus {
     }
     return status;
   }
-  if (!AION_RELEASE_UPDATE_CHANNEL_ENABLED) {
+  if (!isAionReleaseUpdateChannelEnabled()) {
     const status = patchUpdateStatus({ phase: 'unavailable', message: messages.updaterUnavailableAionChannel, canInstall: false });
     if (source === 'tray') {
       void dialog.showMessageBox({ type: 'info', title: messages.updaterCheckTitle, message: boundedNativeDialogText(status.message ?? messages.updaterUnavailableAionChannel), buttons: [messages.ok] });
@@ -1908,7 +1910,7 @@ function requestUpdateCheck(source: UpdateCheckSource): UpdateStatus {
 
 function startUpdateCheck(source: UpdateCheckSource): UpdateStatus {
   const messages = nativeMessages(desktopLocale);
-  if (!AION_RELEASE_UPDATE_CHANNEL_ENABLED) {
+  if (!isAionReleaseUpdateChannelEnabled()) {
     pendingUpdateCheckSource = null;
     return patchUpdateStatus({ phase: 'unavailable', message: messages.updaterUnavailableAionChannel, canInstall: false });
   }
@@ -1987,7 +1989,7 @@ function boundedNativeDialogText(text: string): string {
 
 async function requestUpdateInstall(): Promise<{ readonly accepted: boolean; readonly status: UpdateStatus }> {
   const consent = updateInstallConsentController;
-  if (!AION_RELEASE_UPDATE_CHANNEL_ENABLED || !operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready' || consent === null) {
+  if (!isAionReleaseUpdateChannelEnabled() || !operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready' || consent === null) {
     return { accepted: false, status: currentUpdateStatus };
   }
   try {
@@ -2253,7 +2255,7 @@ function applyDesktopUserSettings(settings: UserSettings): void {
 function configureUpdateCheckSchedule(): void {
   updateCheckScheduler?.stop();
   updateCheckScheduler = null;
-  if (!AION_RELEASE_UPDATE_CHANNEL_ENABLED || !app.isPackaged || !desktopUserSettings.updateAutoCheck) return;
+  if (!isAionReleaseUpdateChannelEnabled() || !app.isPackaged || !desktopUserSettings.updateAutoCheck) return;
   updateCheckScheduler = new UpdateCheckScheduler({
     check: (): void => { requestUpdateCheck('automatic'); },
     checkOnStartup: desktopUserSettings.updateCheckOnStartup,
@@ -2376,7 +2378,7 @@ async function installDownloadedUpdate(runtime: DesktopRuntime, offer: Downloade
  * installation stays disabled until the native update transaction is accepted.
  */
 function operatorUpdateInstallAvailable(): boolean {
-  return AION_RELEASE_UPDATE_CHANNEL_ENABLED
+  return isAionReleaseUpdateChannelEnabled()
     && app.isPackaged
     && updaterDistribution !== 'unsupported'
     && platformDownloadExtension === null;
@@ -2387,7 +2389,7 @@ async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
     patchUpdateStatus({ phase: 'unavailable', message: nativeMessages(desktopLocale).updaterUnavailablePackagedOnly, canInstall: false });
     return;
   }
-  if (!AION_RELEASE_UPDATE_CHANNEL_ENABLED) {
+  if (!isAionReleaseUpdateChannelEnabled()) {
     autoUpdaterInitialized = true;
     autoUpdaterInitializationPending = false;
     patchUpdateStatus({ phase: 'unavailable', message: nativeMessages(desktopLocale).updaterUnavailableAionChannel, canInstall: false });
