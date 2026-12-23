@@ -5,8 +5,8 @@
   "sourceCommit": null,
   "sourceCommitNote": "No committed source revision was available in the original workspace.",
   "copiedAtLocal": "2026-12-23T10:09:37+07:00",
-  "sourceFileCount": 1581,
-  "sourceBytes": 22381443,
+  "sourceFileCount": 1562,
+  "sourceBytes": 21200343,
   "keyFileSHA256": {
     "package.json": "8A59107E9EAC309CCA13776EF800438EDFFA1CEC9A2A966B486A70C59B40A302",
     "pnpm-lock.yaml": "954B9B393FD0A034B38D9039975D6EA426133C2CD769097220630A659B711FC8",
@@ -16,8 +16,8 @@
     "apps/desktop/package.json": "A2CA527A39451C8DBC313722AA5528AC42732263724F61794B1E63C4B21F85C0"
   },
   "buildCacheDirectory": "artifacts/build-cache/source",
-  "buildCacheFileCount": 3931,
-  "buildCacheBytes": 1726472710,
+  "buildCacheFileCount": 3950,
+  "buildCacheBytes": 1727653810,
   "excludedFromSource": [
     "node_modules",
     "all generated dist folders",
