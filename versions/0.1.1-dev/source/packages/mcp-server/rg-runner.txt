@@ -1,0 +1,27 @@
+import {RipgrepAdapter} from '../search/dist/index.js'
+import {randomUUID} from 'node:crypto'
+import {setTimeout as sleep} from 'node:timers/promises'
+const rgSearch=new RipgrepAdapter({
+ async resolve(name){check(name==='rg');return {ok:true,value:'rg'}}
+},{
+ async run(command,args,cwd,opts){
+  check(command==='rg'&&path.resolve(cwd).toLowerCase()===root.toLowerCase())
+  const dir=process.env.AION_RG_QUEUE
+  check(path.dirname(dir)===process.env.AION_DATA_PATH&&!fs.lstatSync(dir).isSymbolicLink())
+  const req=path.join(dir,randomUUID()+'.req')
+  const encoded=args.map(t=>Buffer.from(t).toString('base64')).join('\n')
+  fs.writeFileSync(req+'.in',encoded,{flag:'wx'})
+  fs.renameSync(req+'.in',req)
+  const until=Date.now()+10000
+  while(Date.now()<until&&!opts?.signal?.aborted){
+   if(fs.existsSync(req+'.out')){
+    const result=fs.readFileSync(req+'.out','utf8')
+    fs.unlinkSync(req+'.out')
+    const i=result.indexOf('\n'),exitCode=Number(result.slice(0,i))
+    return {exitCode,stdout:result.slice(i+1),stderr:exitCode>1?'rg failed or request outside scope':''}
+   }
+   await sleep(25)
+  }
+  return {exitCode:2,stdout:'',stderr:'rg timeout',timedOut:true}
+ }
+})

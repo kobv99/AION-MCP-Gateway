@@ -1,0 +1,16 @@
+{
+  "product": "AION MCP Gateway",
+  "version": "0.1.1-dev",
+  "copiedFromVersion": "0.1.0-dev",
+  "basedOnRepositoryCommit": "9b5dfac1c9e9df923af974b84de24fb94d6735c3",
+  "sourceCommit": null,
+  "sourceCommitNote": "The GitHub Actions run resolves the exact release source commit. AION-RELEASE.json and PROVENANCE.json record it after a successful hosted build.",
+  "releaseWorkflow": ".github/workflows/publish-aion-windows.yml",
+  "verificationRecord": "Check the matching GitHub Actions run and GitHub Release assets; this source metadata does not claim installed-update acceptance.",
+  "artifacts": "Published GitHub Release assets; generated installers are not stored in source history.",
+  "updaterTrust": {
+    "repository": "kobv99/AION-MCP-Gateway",
+    "keyId": "aion-update-release-2026-12",
+    "spkiSha256": "c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720"
+  }
+}

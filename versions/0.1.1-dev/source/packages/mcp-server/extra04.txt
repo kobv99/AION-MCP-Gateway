@@ -1,0 +1,51 @@
+const history=[]
+const scan=(a)=>{
+ check(!a.includeIgnored&&(!a.path||a.path==='.')&&!a.glob)
+ return entries()
+}
+function queryFiles(a){
+ check(typeof a.query==='string'&&a.query.length>0)
+ return scan(a).flatMap(f=>{
+  const text=read(f).content
+  const offset=text.indexOf(a.query)
+  if(offset<0&&!f.path.includes(a.query))return []
+  return [{...f,offset,excerpt:text.slice(Math.max(0,offset-50),Math.max(0,offset)+150)}]
+ }).slice(0,a.maxResults??128)
+}
+function extra(n,a){
+ switch(n){
+ case 'health':case 'mcp_health':
+  check(!a.operation&&!a.tool)
+  return {status:'ok',server:'AION Local',workspaceAccessible:fs.statSync(root).isDirectory(),uptime:process.uptime(),tools:enabled.size}
+ case 'resource_snapshot':
+  check(!a.goalId)
+  return {scope:'AION Local process',cpu:process.cpuUsage(),memory:process.memoryUsage(),uptime:process.uptime()}
+ case 'call_history':
+  check(!a.goalId&&!a.cursor&&!a.since&&!a.until&&!a.transport)
+  return {scope:'current STDIO session',calls:history.filter(t=>!a.toolName||t.name===a.toolName).slice(-(a.limit??100))}
+ case 'workspace_snapshot':return {workspaceId:'aion',files:entries().map(f=>({...f,mtime:inspect(f.path).mtime.toISOString()}))}
+ case 'repo_map':return {root:'.',files:scan(a).map(f=>f.path)}
+ case 'read_many_files':
+  check(a.files.length<=8)
+  return {files:a.files.map(f=>read(typeof f==='string'?{path:f}:f))}
+ case 'read_file_page':{
+  const lines=read({path:a.path}).content.split('\n')
+  const start=a.startLine??1
+  const page=lines.slice(start-1,start-1+(a.pageSize??100))
+  check(!a.responseTargetBytes)
+  return {path:a.path,startLine:start,content:page.join('\n'),nextLine:start+page.length<=lines.length?start+page.length:null}
+ }
+ case 'workspace_full_scan':{
+  const files=scan(a)
+  check(!a.pageSize||a.pageSize>=files.length)
+  return {files:files.map(f=>({...f,lines:read(f).content.split('\n').length}))}
+ }
+ case 'context_expand':
+  if(a.path&&a.path!=='.')return read({path:a.path})
+  return {matches:queryFiles(a)}
+ case 'workspace_context':case 'search_all':
+  check(!a.mode&&!a.intent&&!a.responseTargetBytes&&!a.pageSize)
+  return {matches:queryFiles(a)}
+ default:throw Error('DENIED')
+ }
+}

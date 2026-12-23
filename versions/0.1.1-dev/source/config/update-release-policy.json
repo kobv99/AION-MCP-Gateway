@@ -1,0 +1,29 @@
+{
+  "protocol": 1,
+  "revision": 1,
+  "roots": [
+    {
+      "keyId": "aion-update-release-2026-12",
+      "algorithm": "ecdsa-p256-sha256-p1363",
+      "spkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEx2ZRW+Oh97Edt/p5rjQraV11Shmhnha4DzV3W1uc+46R7Ijwd2SMj5+vuoQzB+P4i08hcTIkANnX67vU+dX/rw==",
+      "spkiSha256": "c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720",
+      "roles": ["release"],
+      "notBefore": "1798011826",
+      "expiresAt": "1861170226",
+      "revoked": false,
+      "allowHistoricalRecovery": false
+    }
+  ],
+  "authorities": [],
+  "verifier": {
+    "filename": "gh.exe",
+    "version": "2.103.3",
+    "sha256": "d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd"
+  },
+  "limits": {
+    "maximumValiditySeconds": "31536000",
+    "maximumFutureSkewSeconds": "300",
+    "maximumPackageBytes": "2147483648",
+    "maximumProvenanceBytes": "1048576"
+  }
+}
