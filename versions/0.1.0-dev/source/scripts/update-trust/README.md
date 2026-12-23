@@ -4,7 +4,7 @@ This unit implements the exact shared release envelope contract and disposable N
 
 ## AION fork status
 
-The AION fork pins its own public release root in `config/update-release-policy.json`: key ID `aion-update-release-2026-12`, SPKI SHA-256 `c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720`. The matching public key was derived by GitHub Actions run [51277715955](https://github.com/kobv99/AION-MCP-Gateway/actions/runs/51277715955) from the AION environment secret. `authorities` remains empty, and the Desktop release-update channel remains disabled. This establishes an AION trust anchor only; it does not establish an AION builder, signer, release, or working updater.
+The AION fork pins its own public release root in `config/update-release-policy.json`: key ID `aion-update-release-2026-12`, SPKI SHA-256 `c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720`. The matching public key was derived by GitHub Actions run [51277715955](https://github.com/kobv99/AION-MCP-Gateway/actions/runs/51277715955) from the AION environment secret. Desktop feed URLs now target AION GitHub Releases, but `authorities` remains empty and the release-update channel remains disabled. This establishes an AION trust anchor and source endpoint only; it does not establish an AION builder, signer, release, or working updater.
 
 The inherited update metadata schemas, producer, verifier, scripts and workflow references still bind to lnwjud identities. They are not an AION signing or release pipeline, and no AION update payload is currently accepted. Do not use them to sign or publish AION releases until those identities and the signer/verifier handoff are migrated and reviewed.
 

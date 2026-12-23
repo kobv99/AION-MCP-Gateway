@@ -27,6 +27,7 @@ versions/0.1.0-dev/artifacts/previous-build/ contains a portable EXE from the pr
 
 - Remote: `https://github.com/kobv99/AION-MCP-Gateway` (`origin`), branch `dev`.
 - The AION update policy pins the independent P-256 root `aion-update-release-2026-12` with SPKI SHA-256 `c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720`.
+- Desktop release feeds now point to `kobv99/AION-MCP-Gateway` for GitHub Releases; this only selects the source. The release-update channel remains disabled until signed AION metadata and package verification are connected.
 - GitHub Actions environment `aion-update-signing` holds the private key as an environment secret. The bootstrap workflow only derives and prints its public key; it does not build, sign, or publish a release.
 - `update-release-policy.json` deliberately has `authorities: []`. No AION release builder has been enrolled, so release signing and update acceptance remain fail-closed. The Desktop release-update channel is still disabled.
 - The inherited metadata schemas and signer/verifier scripts still contain lnwjud-specific bindings, so no AION update payload is currently accepted.

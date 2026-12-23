@@ -14,7 +14,11 @@ files:
   - build/icon.ico
   - build/icon.png
   - package.json
-publish: null
+publish:
+  provider: github
+  owner: kobv99
+  repo: AION-MCP-Gateway
+  releaseType: release
 beforePack: scripts/prepare-windows-update-launcher.mjs
 afterPack: scripts/capture-before-signing.mjs
 afterSign: scripts/capture-packaged-runtime-evidence.mjs

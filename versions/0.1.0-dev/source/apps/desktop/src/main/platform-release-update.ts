@@ -1,6 +1,6 @@
 const versions = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-export const AION_PLATFORM_RELEASES_API_URL: string | null = null;
-export const AION_PLATFORM_RELEASE_REPOSITORY_URL: string | null = null;
+export const AION_PLATFORM_RELEASES_API_URL: string | null = 'https://api.github.com/repos/kobv99/AION-MCP-Gateway/releases/latest';
+export const AION_PLATFORM_RELEASE_REPOSITORY_URL: string | null = 'https://github.com/kobv99/AION-MCP-Gateway';
 
 export type PlatformReleaseExtension = 'dmg' | 'deb';
 
