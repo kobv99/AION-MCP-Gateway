@@ -73,6 +73,10 @@ credentials.json
 *.log
 lnwjud-*-logs.txt
 logs/
+# These are renderer source modules, not runtime log data.
+!apps/desktop/src/renderer/features/logs/
+!apps/desktop/src/renderer/features/logs/*.tsx
+!apps/desktop/src/renderer/features/logs/*.ts
 diagnostics/
 
 # Scratch & Codebase Dumps
