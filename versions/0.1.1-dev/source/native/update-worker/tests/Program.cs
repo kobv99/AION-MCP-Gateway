@@ -17,7 +17,15 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "metadata-unit") { _ = ReleaseMetadataTests.Run(); return 0; }
         if (args.Length == 1 && args[0] == "build-evidence") { ReleaseBuildEvidenceTests.Run(); return 0; }
-        if (args.Length == 1 && args[0] == "transaction-store-tests") { _ = UpdateTransactionStoreTests.Run(); return 0; }
+        if (args.Length == 1 && args[0] == "transaction-store-tests")
+        { Console.WriteLine("UPDATE_TRANSACTION_STORE_ASSERTIONS_PASSED=" + UpdateTransactionStoreTests.Run()); return 0; }
+        if (args.Length == 1 && args[0] == "transaction-journal-tests")
+        { Console.WriteLine("UPDATE_TRANSACTION_JOURNAL_ASSERTIONS_PASSED=" + UpdateTransactionJournalTests.Run()); return 0; }
+        if (args.Length == 1 && args[0] == "unauthenticated-publication-tests")
+        { Console.WriteLine("UPDATE_UNAUTHENTICATED_PUBLICATION_ASSERTIONS_PASSED=" + UnauthenticatedPublicationTests.Run()); return 0; }
+        if (args.Length == 1 && args[0] == "aion-authority-contract-tests") { _ = AionUpdateAuthorityContractTests.Run(); return 0; }
+        if (args.Length == 1 && args[0] == "aion-release-authorization-v3-tests") { _ = AionReleaseAuthorizationV3Tests.Run(); return 0; }
+        if (args.Length == 1 && args[0] == "aion-v3-service-admission-tests") { _ = AionV3ServiceAdmissionTests.Run(); return 0; }
         if (args.Length == 2 && args[0] == "identity-tests") { _ = ReleaseIdentityTests.Run(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "authorization-v2-tests") { _ = ReleaseAuthorizationV2Tests.Run(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "metadata-tests")
@@ -93,6 +101,7 @@ internal static class Program
         assertions += ReleaseBuildEvidenceTests.Run();
         assertions += UpdateTransactionJournalTests.Run();
         assertions += UpdateTransactionStoreTests.Run();
+        assertions += AionUpdateAuthorityContractTests.Run();
         assertions += UnauthenticatedPublicationTests.Run();
         assertions += ReleaseMetadataTests.RunInterop(metadataFixture);
         assertions += ReleaseIdentityTests.Run(Path.Combine(Path.GetDirectoryName(metadataFixture)!, "release-identity-v1.json"));

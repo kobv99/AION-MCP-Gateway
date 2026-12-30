@@ -1,0 +1,2526 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T07:54:35.373Z",
+  "command": "corepack pnpm@10.15.0 exec eslint . --format json",
+  "totals": {
+    "filesAnalyzed": 1126,
+    "errors": 294,
+    "warnings": 0
+  },
+  "exactBaseComparison": {
+    "baselineErrors": 294,
+    "finalOverlayErrors": 294,
+    "candidateOnlyDiagnostics": 0,
+    "comparisonBasis": "Normalized path, line, column and message comparison against the exact-base lint evidence recorded before this run."
+  },
+  "byRule": [
+    {
+      "rule": "no-undef",
+      "count": 265,
+      "rootCause": "Existing lint environment/global declarations do not cover all Node/CommonJS/browser/script globals. Each affected file needs local context review before adding globals or changing imports."
+    },
+    {
+      "rule": "@typescript-eslint/no-unused-vars",
+      "count": 13,
+      "rootCause": "Existing unused bindings. Removal or renaming requires local API and control-flow review."
+    },
+    {
+      "rule": "@typescript-eslint/no-require-imports",
+      "count": 8,
+      "rootCause": "Existing CommonJS require usage conflicts with the current TypeScript ESLint rule. Migration requires module-format and packaging review."
+    },
+    {
+      "rule": "@typescript-eslint/explicit-function-return-type",
+      "count": 4,
+      "rootCause": "Existing functions omit explicit return annotations. Changes need local type-contract review."
+    },
+    {
+      "rule": "no-empty",
+      "count": 4,
+      "rootCause": "Existing empty blocks may suppress errors. They require individual failure-path review before adding handling."
+    }
+  ],
+  "byFile": [
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "count": 30,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 25
+        },
+        {
+          "rule": "@typescript-eslint/no-require-imports",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "count": 26,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 26
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "count": 21,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 20
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "count": 21,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 21
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "count": 15,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 14
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "count": 15,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 15
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "count": 15,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 14
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "count": 15,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 14
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "count": 13,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 13
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "count": 12,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 12
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "count": 12,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 11
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "count": 11,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 11
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "count": 10,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 6
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "count": 8,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "count": 8,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 7
+        },
+        {
+          "rule": "no-empty",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "count": 8,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 7
+        },
+        {
+          "rule": "no-empty",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "count": 7,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 6
+        },
+        {
+          "rule": "no-empty",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "count": 7,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 4
+        },
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "count": 6,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 5
+        },
+        {
+          "rule": "no-empty",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/electron-builder.installer-local.cjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 2
+        },
+        {
+          "rule": "@typescript-eslint/no-require-imports",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-fast.cjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 2
+        },
+        {
+          "rule": "@typescript-eslint/no-require-imports",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-updated.cjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 2
+        },
+        {
+          "rule": "@typescript-eslint/no-require-imports",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-connected.mjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-fork.mjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-local.mjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-rw.mjs",
+      "count": 3,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/src/renderer/features/LocalAccess.tsx",
+      "count": 2,
+      "rules": [
+        {
+          "rule": "@typescript-eslint/explicit-function-return-type",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/internal-read.mjs",
+      "count": 2,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/test-portable.mjs",
+      "count": 2,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "file": "apps/cli/src/runtime/stdio-mcp-runtime.ts",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "@typescript-eslint/explicit-function-return-type",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-local.cjs",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "apps/desktop/tests/portable-data.test.ts",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "@typescript-eslint/explicit-function-return-type",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/inspect09.mjs",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/src/http.ts",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "@typescript-eslint/no-unused-vars",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/state09.mjs",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "packages/mcp-server/state10.mjs",
+      "count": 1,
+      "rules": [
+        {
+          "rule": "no-undef",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "file": "apps/cli/src/runtime/stdio-mcp-runtime.ts",
+      "line": 339,
+      "column": 9,
+      "rule": "@typescript-eslint/explicit-function-return-type",
+      "message": "Missing return type on function."
+    },
+    {
+      "file": "apps/desktop/electron-builder.installer-local.cjs",
+      "line": 3,
+      "column": 15,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/electron-builder.installer-local.cjs",
+      "line": 3,
+      "column": 15,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.installer-local.cjs",
+      "line": 5,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'module' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-fast.cjs",
+      "line": 1,
+      "column": 29,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-fast.cjs",
+      "line": 1,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-fast.cjs",
+      "line": 3,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'module' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-local.cjs",
+      "line": 4,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'module' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-updated.cjs",
+      "line": 1,
+      "column": 29,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-updated.cjs",
+      "line": 1,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/electron-builder.portable-updated.cjs",
+      "line": 3,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'module' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 3,
+      "column": 25,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 3,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 4,
+      "column": 24,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 4,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 5,
+      "column": 13,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 5,
+      "column": 13,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 6,
+      "column": 14,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 6,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 7,
+      "column": 19,
+      "rule": "@typescript-eslint/no-require-imports",
+      "message": "A `require()` style import is forbidden."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 7,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'require' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 9,
+      "column": 23,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 28,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 29,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 31,
+      "column": 5,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 35,
+      "column": 5,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 42,
+      "column": 28,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 48,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 50,
+      "column": 10,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 55,
+      "column": 21,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 60,
+      "column": 10,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 64,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 68,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 69,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 72,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 73,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 76,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 77,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 87,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'setTimeout' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 92,
+      "column": 79,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/scripts/mcp-stdio-bridge.cjs",
+      "line": 96,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "apps/desktop/src/renderer/features/LocalAccess.tsx",
+      "line": 346,
+      "column": 12,
+      "rule": "@typescript-eslint/explicit-function-return-type",
+      "message": "Missing return type on function."
+    },
+    {
+      "file": "apps/desktop/src/renderer/features/LocalAccess.tsx",
+      "line": 349,
+      "column": 2,
+      "rule": "@typescript-eslint/explicit-function-return-type",
+      "message": "Missing return type on function."
+    },
+    {
+      "file": "apps/desktop/tests/portable-data.test.ts",
+      "line": 14,
+      "column": 14,
+      "rule": "@typescript-eslint/explicit-function-return-type",
+      "message": "Missing return type on function."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 5,
+      "column": 16,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'openApplication' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 6,
+      "column": 13,
+      "rule": "no-undef",
+      "message": "'path' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 6,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 7,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'check' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 7,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 7,
+      "column": 43,
+      "rule": "no-undef",
+      "message": "'fs' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 8,
+      "column": 12,
+      "rule": "no-undef",
+      "message": "'path' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 9,
+      "column": 6,
+      "rule": "no-undef",
+      "message": "'fs' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 9,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'fs' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 10,
+      "column": 67,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 10,
+      "column": 85,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 11,
+      "column": 30,
+      "rule": "no-undef",
+      "message": "'path' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 11,
+      "column": 77,
+      "rule": "no-undef",
+      "message": "'path' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 16,
+      "column": 35,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 19,
+      "column": 54,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 26,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 26,
+      "column": 175,
+      "rule": "no-undef",
+      "message": "'fs' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 30,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'check' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 30,
+      "column": 85,
+      "rule": "no-undef",
+      "message": "'root' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 31,
+      "column": 21,
+      "rule": "no-undef",
+      "message": "'ToolRegistry' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/app-runtime.mjs",
+      "line": 36,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'check' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 8,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 9,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 16,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 16,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 16,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 39,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'TextDecoder' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 45,
+      "column": 65,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 47,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 67,
+      "column": 102,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 70,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 70,
+      "column": 68,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/connected.mjs",
+      "line": 70,
+      "column": 97,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 12,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 13,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 46,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 47,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 56,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 56,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 56,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 79,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'TextDecoder' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 85,
+      "column": 65,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 88,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 95,
+      "column": 28,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 106,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 158,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 200,
+      "column": 102,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 203,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 203,
+      "column": 68,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 203,
+      "column": 97,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 266,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 307,
+      "column": 18,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 307,
+      "column": 35,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/fork.mjs",
+      "line": 307,
+      "column": 54,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 10,
+      "column": 45,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 26,
+      "column": 5,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 27,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 28,
+      "column": 23,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 43,
+      "column": 20,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 43,
+      "column": 46,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 49,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 50,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 105,
+      "column": 7,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 121,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/full-runtime-smoke.mjs",
+      "line": 130,
+      "column": 34,
+      "rule": "no-undef",
+      "message": "'setTimeout' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/inspect09.mjs",
+      "line": 5,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/internal-read.mjs",
+      "line": 4,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/internal-read.mjs",
+      "line": 12,
+      "column": 36,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 8,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 9,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 16,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 16,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 16,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 39,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'TextDecoder' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 45,
+      "column": 65,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-portable.mjs",
+      "line": 47,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 9,
+      "column": 13,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 10,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 12,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 31,
+      "column": 9,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'createHash' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 37,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 38,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 71,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 72,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 75,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 75,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 75,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 117,
+      "column": 34,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 127,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 139,
+      "column": 17,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/local-state-core.mjs",
+      "line": 139,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 4,
+      "column": 9,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'createHash' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 10,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 11,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 44,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 45,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 48,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 48,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 48,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 77,
+      "column": 34,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 87,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 99,
+      "column": 17,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/original.mjs",
+      "line": 99,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 12,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 13,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 46,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 47,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 54,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 54,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 54,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 77,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'TextDecoder' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 83,
+      "column": 65,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 86,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 93,
+      "column": 28,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 104,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 156,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 198,
+      "column": 102,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 201,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 201,
+      "column": 68,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 201,
+      "column": 97,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 264,
+      "column": 4,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 268,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 269,
+      "column": 57,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 270,
+      "column": 45,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 270,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 274,
+      "column": 1,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 295,
+      "column": 18,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 295,
+      "column": 35,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/probe06.mjs",
+      "line": 295,
+      "column": 54,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 8,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 9,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 16,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 16,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 16,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 39,
+      "column": 19,
+      "rule": "no-undef",
+      "message": "'TextDecoder' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 45,
+      "column": 65,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 48,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 55,
+      "column": 28,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 66,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 118,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 160,
+      "column": 102,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 163,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 163,
+      "column": 68,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/rw.mjs",
+      "line": 163,
+      "column": 97,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 9,
+      "column": 13,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 10,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 12,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 31,
+      "column": 9,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'createHash' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 37,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 38,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 71,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 72,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 75,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 75,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 75,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 104,
+      "column": 34,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 114,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 126,
+      "column": 17,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/search-core.mjs",
+      "line": 126,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/src/http.ts",
+      "line": 27,
+      "column": 10,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'APP_NAME' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/state09.mjs",
+      "line": 4,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/state10.mjs",
+      "line": 4,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 9,
+      "column": 13,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 10,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 12,
+      "column": 29,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 31,
+      "column": 9,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'createHash' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 37,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 38,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 71,
+      "column": 25,
+      "rule": "no-undef",
+      "message": "'__dirname' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 72,
+      "column": 14,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 75,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 75,
+      "column": 50,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 75,
+      "column": 84,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 107,
+      "column": 34,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 117,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 129,
+      "column": 17,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/tasks-core.mjs",
+      "line": 129,
+      "column": 42,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-connected.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-connected.mjs",
+      "line": 13,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-connected.mjs",
+      "line": 65,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 15,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 34,
+      "column": 36,
+      "rule": "no-empty",
+      "message": "Empty block statement."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 38,
+      "column": 9,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 39,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-core.mjs",
+      "line": 49,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-fork.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-fork.mjs",
+      "line": 13,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-fork.mjs",
+      "line": 90,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-local.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-local.mjs",
+      "line": 13,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-local.mjs",
+      "line": 63,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-portable.mjs",
+      "line": 6,
+      "column": 51,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-portable.mjs",
+      "line": 15,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 19,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 42,
+      "column": 36,
+      "rule": "no-empty",
+      "message": "Empty block statement."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 46,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 49,
+      "column": 9,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 50,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 71,
+      "column": 48,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-project.mjs",
+      "line": 79,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-rw.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-rw.mjs",
+      "line": 13,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-rw.mjs",
+      "line": 90,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 15,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 37,
+      "column": 36,
+      "rule": "no-empty",
+      "message": "Empty block statement."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 41,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 44,
+      "column": 9,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 45,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-search.mjs",
+      "line": 55,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 6,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 18,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 41,
+      "column": 36,
+      "rule": "no-empty",
+      "message": "Empty block statement."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 45,
+      "column": 125,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 48,
+      "column": 9,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 49,
+      "column": 62,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 67,
+      "column": 48,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/test-tasks.mjs",
+      "line": 75,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 4,
+      "column": 8,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'assert' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 7,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 13,
+      "column": 7,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'report' is assigned a value but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 16,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 20,
+      "column": 49,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'names' is assigned a value but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 24,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial09.mjs",
+      "line": 29,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 1,
+      "column": 9,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'stateTests' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 4,
+      "column": 8,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'assert' is defined but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 7,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 13,
+      "column": 7,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'report' is assigned a value but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 16,
+      "column": 33,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 20,
+      "column": 49,
+      "rule": "@typescript-eslint/no-unused-vars",
+      "message": "'names' is assigned a value but never used."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 24,
+      "column": 2,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 31,
+      "column": 12,
+      "rule": "no-undef",
+      "message": "'crypto' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 43,
+      "column": 30,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "packages/mcp-server/trial10.mjs",
+      "line": 43,
+      "column": 85,
+      "rule": "no-undef",
+      "message": "'console' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 7,
+      "column": 16,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 57,
+      "column": 7,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 57,
+      "column": 48,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 58,
+      "column": 8,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 58,
+      "column": 55,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 61,
+      "column": 26,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 66,
+      "column": 40,
+      "rule": "no-undef",
+      "message": "'URL' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 77,
+      "column": 39,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 105,
+      "column": 24,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 106,
+      "column": 36,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 107,
+      "column": 52,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 110,
+      "column": 20,
+      "rule": "no-undef",
+      "message": "'Buffer' is not defined."
+    },
+    {
+      "file": "scripts/update-trust/sign-aion-github-release.mjs",
+      "line": 113,
+      "column": 3,
+      "rule": "no-undef",
+      "message": "'process' is not defined."
+    }
+  ],
+  "disposition": "BASELINE_DEBT_REMAINS_STABLE_RELEASE_LINT_GATE_CLOSED"
+}

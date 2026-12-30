@@ -70,7 +70,7 @@ internal sealed class ReleaseTrustPolicy
             Fields(authority, "repository", "workflow", "ref", "builderWorkflowUri", "builderDigest", "buildConfigUri", "buildConfigDigestRule", "issuer", "runnerEnvironment");
             foreach (var property in authority.EnumerateObject())
                 if (property.Value.ValueKind != JsonValueKind.String || property.Value.GetString()!.Length is < 1 or > 2048) throw new Refusal("RELEASE_POLICY_INVALID");
-            if (ReleaseValues.Text(authority, "repository") != "https://github.com/engasnm111/lnwjud"
+            if (ReleaseValues.Text(authority, "repository") is not ("https://github.com/engasnm111/lnwjud" or "https://github.com/kobv99/AION-MCP-Gateway")
                 || ReleaseValues.Text(authority, "issuer") != "https://token.actions.githubusercontent.com"
                 || ReleaseValues.Text(authority, "runnerEnvironment") != "github-hosted"
                 || ReleaseValues.Text(authority, "buildConfigDigestRule") != "source-commit") throw new Refusal("RELEASE_POLICY_INVALID");

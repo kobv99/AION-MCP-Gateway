@@ -15,6 +15,10 @@ AION has its own desktop identity, application data root, MCP bridge namespace, 
 - Pushes to the GitHub `dev` branch build and publish the selected version through the root workflow. This source checkout itself does not publish binaries.
 - Windows Authenticode signing is not configured. `win.verifyUpdateCodeSignature` is explicitly disabled because AION's pinned P-256 release root and signed installer SHA-256 provide the update acceptance check in this build.
 
+## Current published version: v0.1.1-dev
+
+The public prerelease contains the Windows x64 NSIS installer and Portable package built from source commit `ac963cdd271a71c0ec7476e4c06d0ee5c89a657b`. It does not include this uncommitted V0.2 qualification overlay. See the [published AION prerelease](https://github.com/kobv99/AION-MCP-Gateway/releases/tag/v0.1.1-dev).
+
 See [AION identity and compatibility boundaries](docs/AION_IDENTITY.md), [upstream provenance](docs/UPSTREAM_PROVENANCE.md), [license inventory](docs/LICENSE_INVENTORY.md), and the preserved [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Build and check

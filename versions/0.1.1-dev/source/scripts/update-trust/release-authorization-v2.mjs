@@ -3,7 +3,7 @@ import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { verify } from 'node:crypto';
 import { TextDecoder } from 'node:util';
-import { canonicalBase64, expectedArtifactName, hash, parseStrictJson, refuse, requireConfigured, rootKey, validateShape } from './release-envelope.mjs';
+import { canonicalBase64, isAcceptedArtifactName, hash, parseStrictJson, refuse, requireConfigured, rootKey, validateShape } from './release-envelope.mjs';
 import { releaseIdentity } from './release-identity.mjs';
 
 const domain = Buffer.from('lnwjud-update-release-v2\0', 'ascii');
@@ -42,7 +42,7 @@ export function inspectAuthorizationPayloadV2(payloadBytes, policy, now, purpose
   const release = payload.release;
   if (!policy.authorities.some(authority => authority.repository === release.source.repository
     && authority.workflow === release.source.workflow && authority.ref === release.source.ref)) refuse('RELEASE_SOURCE_UNTRUSTED');
-  if (release.artifact.name !== expectedArtifactName(release.platform, release.architecture, release.distribution, release.version)
+  if (!isAcceptedArtifactName(release.platform, release.architecture, release.distribution, release.version, release.artifact.name)
     || release.provenance.name !== 'PROVENANCE.json'
     || BigInt(release.artifact.sizeBytes) > BigInt(policy.limits.maximumPackageBytes)
     || BigInt(release.provenance.sizeBytes) > BigInt(policy.limits.maximumProvenanceBytes)) refuse('RELEASE_ARTIFACT_INVALID');

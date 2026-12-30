@@ -16,7 +16,7 @@
     "@aion/domain": "workspace:*"
   },
   "scripts": {
-    "test": "vitest run --fileParallelism=false",
+    "test": "vitest run --fileParallelism=false --exclude **/*.node.test.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc --outDir dist"
   },

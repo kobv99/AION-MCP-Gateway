@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T09:16:55.000Z",
+  "candidate": {
+    "repository": "kobv99/AION-MCP-Gateway",
+    "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "headRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "commitCreated": false,
+    "state": "DIRTY_UNCOMMITTED",
+    "sourcePathCount": 86,
+    "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+    "rootWorkflowPath": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "rootWorkflowSha256": "6d90debf293d5eb48462ac2bbece9852a9b73c247a1eb9ed9faabdfe9e8931d2",
+    "lockfileSha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "completeReviewPatchPath": "qualification/AION_V02_STABILIZATION_COMPLETE_REVIEW.patch",
+    "completeReviewPatchSha256": "ab49416bd27cbd0f006287e10010b31bbeb296813b490c7b1fde86dccaf6d80f"
+  },
+  "environment": {
+    "operatingSystem": "Windows 11 Pro 10.0.26100 build 26100",
+    "node": "v24.19.0",
+    "pnpm": "10.15.0",
+    "dotnetSdk": "8.0.427",
+    "pnpmStorePath": "D:\\.pnpm-store\\v10",
+    "pnpmStoreStatus": "Packages in the store are untouched",
+    "cosign": "NOT_INSTALLED",
+    "actionlint": "NOT_INSTALLED"
+  },
+  "packagingToolchain": {
+    "cosignMinimumVersion": "3.1.3",
+    "candidateCiCosign": {
+      "version": "v3.1.5",
+      "source": "https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-windows-amd64.exe",
+      "installerAction": "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab",
+      "localBinarySha256": null,
+      "verificationStatus": "NOT_RUN"
+    },
+    "tunnelClient": {
+      "version": "0.0.16",
+      "windowsX64Archive": "tunnel-client-v0.0.16-windows-amd64.zip",
+      "pinnedArchiveSha256": "edef7241b0c647fcb30f1a80ff376b6b25c51927960f257a3f01e21b17c2aba6",
+      "provenanceIdentity": "https://github.com/openai/tunnel-client/.github/workflows/release.yml@refs/tags/v0.0.16",
+      "oidcIssuer": "https://token.actions.githubusercontent.com",
+      "localArtifactDownloadedOrExecuted": false
+    }
+  },
+  "actualResults": [
+    {
+      "id": "LINT-FULL",
+      "scope": "Full workspace lint",
+      "command": "corepack pnpm@10.15.0 run lint",
+      "status": "FAIL_BASELINE_BLOCKER",
+      "expected": "Zero errors for release qualification.",
+      "actual": "61 errors across 22 files: no-undef 40, @typescript-eslint/no-unused-vars 13, @typescript-eslint/explicit-function-return-type 4, no-empty 4.",
+      "notes": "Initial reported baseline was 294 errors. Candidate ESLint scope correction reduced diagnostics without global disables or ignore changes. Stable Release lint gate remains closed."
+    },
+    {
+      "id": "LINT-CHANGED",
+      "scope": "Changed JS/TS Candidate source",
+      "command": "corepack pnpm@10.15.0 exec eslint --no-warn-ignored <51 changed JS/TS source paths>",
+      "status": "PASS",
+      "expected": "No diagnostics in changed Candidate source files.",
+      "actual": "51 changed JS/TS files linted with exit code 0."
+    },
+    {
+      "id": "TYPECHECK",
+      "scope": "Full TypeScript project graph",
+      "command": "corepack pnpm@10.15.0 run typecheck",
+      "status": "PASS",
+      "expected": "tsc --build completes successfully.",
+      "actual": "tsc --build exited 0."
+    },
+    {
+      "id": "WORKSPACE-BUILD",
+      "scope": "Full workspace build",
+      "command": "corepack pnpm@10.15.0 run build",
+      "status": "PASS_WITH_WARNING",
+      "expected": "Workspace and Desktop Candidate builds complete.",
+      "actual": "Build exited 0. Desktop renderer bundle was 806.22 kB and emitted the existing 500 kB chunk-size warning.",
+      "nativeBuildIdentities": {
+        "containmentHelperSha256": "3a807f6850f9978b53a152196027fbf30dbd98a0d2bfa63ac228544315a74baa",
+        "containmentPinSha256": "dcb0dd17c8901d66ef5b72b7ff1a5de072607d65a37934aebf7bb4d818161d6e",
+        "containmentRuntimeSha256": "aa2627eb3fec73036d7a4cb60a17448aad33651d4ba60e4368f0ec96e4dea187"
+      }
+    },
+    {
+      "id": "PACKAGING-REGRESSION",
+      "scope": "Packaging contract regressions",
+      "command": "corepack pnpm@10.15.0 run test:packaging",
+      "status": "PASS_WITH_SKIPS",
+      "expected": "No failing package contract tests.",
+      "actual": "12 files passed; 105 passed, 2 skipped, 0 failed of 107."
+    },
+    {
+      "id": "RELEASE-GATE",
+      "scope": "Release gate regressions",
+      "command": "corepack pnpm@10.15.0 run test:release-gate",
+      "status": "PASS",
+      "expected": "All 71 assertions pass.",
+      "actual": "5 files passed; 71 passed, 0 failed."
+    },
+    {
+      "id": "VERSION",
+      "scope": "Version contract regressions",
+      "command": "corepack pnpm@10.15.0 run test:version",
+      "status": "PASS_WITH_SKIPS",
+      "expected": "All applicable version assertions pass.",
+      "actual": "5 passed, 18 skipped, 0 failed of 23."
+    },
+    {
+      "id": "RELEASE-METADATA-TRUST",
+      "scope": "Release metadata and trust suite",
+      "command": "corepack pnpm@10.15.0 run test:update-release-metadata",
+      "status": "BLOCKED_ENVIRONMENT",
+      "expected": "All metadata and trust tests pass, including mocked PowerShell retry/refusal tests.",
+      "actual": "213 passed. Two PowerShell tests exit nonzero before mocked Invoke-WebRequest runs. Observed attempts=0 and apiAttempts=0. The Node runner reports 2 failures caused by host execution policy.",
+      "blockedTests": [
+        "scripts/update-trust/pinned-verifier.test.mjs:18 pinned verifier provisioning retries transport timeouts but refuses other download errors",
+        "scripts/update-trust/pinned-verifier.test.mjs:63 Windows CI ripgrep pinned fallback handles CDN 502, refuses 403 and rejects corrupt archives"
+      ],
+      "policyChanges": false,
+      "networkRequests": 0
+    },
+    {
+      "id": "TRANSACTIONAL-RELEASE",
+      "scope": "Synthetic V3 release-provider and package-handoff regressions",
+      "command": "corepack pnpm@10.15.0 run test:update-transactional-release",
+      "status": "PASS",
+      "expected": "Provider, package handoff, V3 admission, and lost-response reconciliation pass.",
+      "actual": "14 passed, 0 failed. Synthetic flow executed once and reconciled a lost Execute response without retrying Execute."
+    },
+    {
+      "id": "INTEGRATION-SYNTHETIC",
+      "scope": "Synthetic local integration subset",
+      "command": "corepack pnpm@10.15.0 exec vitest run --fileParallelism=false tests/integration/mcp-development-flow.test.ts tests/integration/codex-review-flow.test.ts packages/mcp-server/src/tools/session-tools.test.ts",
+      "status": "PASS",
+      "expected": "All selected local fixture flows pass.",
+      "actual": "3 files passed; 43 passed, 0 failed."
+    },
+    {
+      "id": "INTEGRATION-FULL",
+      "scope": "Full repository integration command",
+      "command": "corepack pnpm@10.15.0 run test:integration",
+      "status": "BLOCKED_OPERATIONAL_ENVIRONMENT",
+      "expected": "All 3 integration files pass.",
+      "actual": "2 files passed and 1 failed at writer startup. Candidate ProcessService returned CONFLICT because the installed Windows containment service could not register this writer. No service or runtime change was made.",
+      "blockedTest": "tests/integration/process-writer-admission.test.ts",
+      "installedServiceUsedForUpdate": false
+    },
+    {
+      "id": "DESKTOP-ACCEPTANCE-SAFE-SUBSET",
+      "scope": "Desktop acceptance tests safe for this host",
+      "command": "corepack pnpm@10.15.0 exec vitest run --config vitest.config.ts --fileParallelism=false tests/production-ipc-acceptance.test.ts tests/tunnel-continuity-acceptance.test.ts tests/tunnel-tool-catalog-continuity.test.ts tests/tunnel-doctor-diagnostics.test.ts",
+      "status": "PASS",
+      "expected": "Selected IPC-mock and isolated local-runtime tests pass.",
+      "actual": "4 files passed; 28 passed, 0 failed. MCP listener test used temporary Candidate data and closed both runtimes."
+    },
+    {
+      "id": "DESKTOP-ACCEPTANCE-FULL",
+      "scope": "Full Desktop acceptance suite",
+      "command": "corepack pnpm@10.15.0 run test:acceptance",
+      "status": "NOT_RUN_FINAL_OVERLAY",
+      "expected": "40 tests pass.",
+      "actual": "The previously reported 35/40 belongs to an earlier overlay. The full suite was not rerun because it includes a PowerShell ExecutionPolicy Bypass invocation and native all-users service paths. Only the safe 28-test subset above is final-overlay evidence."
+    },
+    {
+      "id": "PROCESS-COMPONENTS",
+      "scope": "Reviewed non-privileged process components",
+      "command": "corepack pnpm@10.15.0 --filter @aion/process exec vitest run --fileParallelism=false --exclude '**/*.node.test.mjs' --exclude 'src/windows-native-authority.test.ts' --exclude 'src/windows-contained-launch.test.ts' --exclude 'src/windows-contained-process.test.ts'",
+      "status": "PASS_WITH_SKIPS",
+      "expected": "Non-privileged process component tests pass.",
+      "actual": "12 files passed; 135 passed, 3 skipped, 0 failed of 138."
+    },
+    {
+      "id": "NATIVE-WORKER",
+      "scope": "Candidate native worker contracts",
+      "command": "dotnet build native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --disable-build-servers -p:UseSharedCompilation=false; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-authority-contract-tests; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-release-authorization-v3-tests; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-v3-service-admission-tests",
+      "status": "PASS",
+      "expected": "Candidate worker contracts build and pass without installer or service effects.",
+      "actual": "Build succeeded with 0 warnings and 0 errors. Assertions passed 11 + 16 + 28 = 55."
+    },
+    {
+      "id": "CONTAINMENT-HELPER",
+      "scope": "Candidate containment helper build and focused non-privileged tests",
+      "command": "dotnet build native/windows-containment-helper/tests/ContainmentNativeTests.csproj -c Release --disable-build-servers -p:UseSharedCompilation=false; dotnet run --project native/windows-containment-helper/tests/ContainmentNativeTests.csproj -c Release --no-build --no-restore -- inline-process-tests; dotnet run --project native/windows-containment-helper/tests/ContainmentNativeTests.csproj -c Release --no-build --no-restore -- pipe-session-tests",
+      "status": "PASS",
+      "expected": "Reviewed process and pipe-session cases pass without service installation.",
+      "actual": "Build succeeded with 0 warnings and 0 errors. Six inline-process and eight pipe/session assertions passed."
+    },
+    {
+      "id": "CONTAINMENT-HELPER-FULL",
+      "scope": "Complete ContainmentNativeTests default harness",
+      "command": "dotnet run --project native/windows-containment-helper/tests/ContainmentNativeTests.csproj -c Release --no-build --no-restore",
+      "status": "NOT_RERUN_FINAL_OVERLAY",
+      "expected": "All Candidate containment helper tests pass.",
+      "actual": "The last observed run on an earlier overlay failed while creating a symlink in a temporary fixture with System.IO.IOException, a required privilege was not held by the client. This full harness was not rerun on the final overlay. The affected native helper sources were unchanged in the stabilization additions. Final-overlay focused process and pipe tests passed 14 assertions.",
+      "installedServiceChanged": false
+    },
+    {
+      "id": "OCR-COMPILATION",
+      "scope": "Windows OCR component compilation",
+      "command": "dotnet publish native/windows-ocr/aion-windows-ocr.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=true -o native/windows-ocr/bin --no-restore",
+      "status": "PASS",
+      "expected": "Existing OCR project publishes for Windows x64.",
+      "actual": "Publish succeeded. Candidate-only output is 145243692 bytes with SHA-256 ed7bf098c9b065280bebba72c1c4e02ff65ef684b4c63f6cfbc1289f502821a7."
+    },
+    {
+      "id": "OCR-RUNTIME-PROBE",
+      "scope": "Unpackaged OCR runtime probe",
+      "command": "native/windows-ocr/bin/aion-windows-ocr.exe with stdin JSON {\"op\":\"probe\"}",
+      "status": "BLOCKED_PACKAGE_IDENTITY",
+      "expected": "Do not infer runtime availability from compilation.",
+      "actual": "Exit 0, available=false, ready=false, package_identity=false, reason=package_identity_required. This is fail-closed evidence, not OCR runtime qualification."
+    },
+    {
+      "id": "PACKAGE-WINDOWS",
+      "scope": "NSIS, Portable, transactional ZIP, and unsigned receipt packaging",
+      "command": "corepack pnpm@10.15.0 --filter @aion/desktop run package:windows",
+      "status": "BLOCKED_TOOLCHAIN",
+      "expected": "Build Candidate Windows artifacts and inventory only after verified Cosign preflight.",
+      "actual": "Preflight stopped with Cosign >= 3.1.3 required, spawn cosign ENOENT. No network, extraction, Tunnel Client execution, or artifact creation occurred.",
+      "artifactDirectoryExists": false,
+      "productionSigningUsed": false
+    },
+    {
+      "id": "DEPENDENCY-STORE",
+      "scope": "Read-only pnpm store integrity check",
+      "command": "corepack pnpm@10.15.0 store status",
+      "status": "PASS",
+      "expected": "Check the existing store without modifying it.",
+      "actual": "Packages in the store are untouched. Store path is D:\\ .pnpm-store\\v10.",
+      "installPerformed": false
+    },
+    {
+      "id": "ROOT-CI-STATIC",
+      "scope": "Root workflow and trigger review",
+      "command": "PyYAML BaseLoader parse and full-SHA/permission/trigger scan of root .github/workflows",
+      "status": "PASS_STATIC_ONLY",
+      "expected": "Candidate push triggers only the non-signing candidate workflow.",
+      "actual": "All 3 root workflows parse. Candidate workflow is limited to candidate/v0.2-qualification, has 7/7 full-SHA action pins and contents:read only. Publish workflow is scoped to dev; signing-root bootstrap is manual and guarded to dev. No GitHub run occurred.",
+      "actionlint": "UNAVAILABLE"
+    },
+    {
+      "id": "TEMP-FIXTURES",
+      "scope": "Three prior Desktop acceptance temporary fixtures",
+      "command": "Read-only filesystem metadata and Win32_Process correlation check",
+      "status": "BLOCKED_OWNERSHIP_AND_HANDLES_UNVERIFIED",
+      "expected": "Remove only after candidate ownership and open-handle state are established.",
+      "actual": "All three directories still exist and are owned by <local account identifier redacted>. No matching test process was found. handle.exe is unavailable and no cleanup marker is present. All fixtures were retained.",
+      "deletedOrModified": false
+    }
+  ],
+  "artifacts": {
+    "releaseInstaller": "NOT_PRODUCED",
+    "transactionalZip": "NOT_PRODUCED",
+    "unsignedV3ReceiptPayload": "NOT_PRODUCED",
+    "packageInventory": "NOT_PRODUCED",
+    "buildProvenance": "NOT_PRODUCED",
+    "ocrCandidateBuild": {
+      "path": "native/windows-ocr/bin/aion-windows-ocr.exe",
+      "bytes": 145243692,
+      "sha256": "ed7bf098c9b065280bebba72c1c4e02ff65ef684b4c63f6cfbc1289f502821a7",
+      "releaseArtifact": false
+    }
+  },
+  "gates": {
+    "productionExecutionGateEnabled": false,
+    "desktopCoordinatorIntegrationEnabled": false,
+    "productionTrustRootChanged": false,
+    "installedRuntimeChanged": false,
+    "fullBypassChanged": false,
+    "candidateQualified": false,
+    "verdict": "NOT_READY"
+  }
+}

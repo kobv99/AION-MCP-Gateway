@@ -7,6 +7,8 @@ import { PathExecutableResolver } from './executable-resolver.js';
 import { toWindowsSpawnInvocation } from './windows-spawn.js';
 import { serviceEndpointFailure, serviceResponseFailure } from './windows-native-rpc-failure.js';
 import type { WindowsContainedLaunch, WindowsContainedLaunchInput } from './windows-contained-launch.js';
+import type { WindowsUpdateServiceRequest } from './windows-update-service-contract.js';
+export type { WindowsUpdateServiceRequest } from './windows-update-service-contract.js';
 
 export interface NativeAttemptBinding {
   readonly taskId: string; readonly reservationId: string; readonly attemptId: string; readonly generation: number;
@@ -96,21 +98,6 @@ export type WindowsContainmentRpcRequest = ({ readonly protocol: 3; readonly ide
   | { readonly protocol: 3; readonly command: 'mcp_close_child'; readonly connection: NativeAttemptBinding; readonly identity: NativeAttemptBinding }
   | WindowsUpdateServiceRequest;
 
-export type WindowsUpdateServiceRequest = { readonly protocol: 3 } & (
-  | { readonly command: 'update_capabilities'; readonly update: Record<string, never> }
-  | { readonly command: 'update_enroll'; readonly update: { readonly packageDirectory: string } }
-  | { readonly command: 'update_prepare'; readonly update: {
-    readonly packageDirectory: string; readonly requestId: string;
-    readonly tunnel: { readonly enabled: boolean; readonly wasConnected: boolean; readonly profileDigest: string };
-  } }
-  | { readonly command: 'update_execute' | 'update_abort'; readonly update: { readonly transactionId: string; readonly challenge: string } }
-  | { readonly command: 'update_status'; readonly update: { readonly transactionId: string } }
-  | { readonly command: 'update_boot'; readonly update: { readonly launchId: string; readonly challenge: string } }
-  | { readonly command: 'update_health'; readonly update: {
-    readonly transactionId: string; readonly challenge: string; readonly version: string; readonly dataGenerationId: string;
-    readonly tunnelConnected: boolean; readonly profileDigest: string; readonly migrationReady: boolean; readonly runtimeReady: boolean;
-  } }
-);
 export interface WindowsContainmentServiceClient {
   request<T = unknown>(request: WindowsContainmentRpcRequest): Promise<T>;
   inspectUpdateStartup?(): Promise<unknown>;

@@ -4,6 +4,12 @@ import { lstat, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { UPDATE_WORKER_BUILD_ID, UPDATE_WORKER_PIN_SHA256, UPDATE_WORKER_PROTOCOL, UPDATE_WORKER_SHA256 } from './update-worker-integrity.generated.js';
+import {
+  parseNativeUpdateWorkerCapabilityReply,
+  type NativeUpdateWorkerNegotiation,
+} from './native-update-capability-contract.js';
+
+export type { NativeUpdateWorkerNegotiation } from './native-update-capability-contract.js';
 
 export interface NativeUpdateBootstrapConfiguration {
   readonly executable: string;
@@ -36,6 +42,7 @@ export interface VerifiedAutomaticUpdateAuthority {
 export type NativeUpdateCapability = VerifiedAutomaticUpdateAuthority | {
   readonly kind: 'unavailable';
   readonly reason: string;
+  readonly negotiation?: NativeUpdateWorkerNegotiation;
 };
 
 export function hasVerifiedAutomaticUpdateAuthority(
@@ -130,36 +137,7 @@ export function parseUpdateWorkerReply(value: unknown, expected: { installationI
   }
   const result = value.result;
   if (result.kind === 'capabilities') {
-    if (fields(result, ['kind', 'platform', 'architecture', 'automaticInstallation', 'reason'])
-      && result.platform === 'windows' && result.architecture === 'x64'
-      && result.automaticInstallation === 'unavailable' && result.reason === 'TRANSACTION_BOOTSTRAP_ONLY') {
-      return { kind: 'unavailable', reason: 'TRANSACTION_BOOTSTRAP_ONLY' };
-    }
-    if (fields(result, [
-      'kind', 'platform', 'architecture', 'automaticInstallation', 'authorityEnrollment', 'packageAuthentication',
-      'consentBinding', 'applicationDataActivation', 'independentHealthCheck', 'rollback', 'tunnelRestoration',
-      'silentInstall', 'automaticRelaunch',
-    ])
-      && result.platform === 'windows' && result.architecture === 'x64' && result.automaticInstallation === 'available'
-      && result.authorityEnrollment === 'verified' && result.packageAuthentication === 'verified'
-      && result.consentBinding === 'version-and-predecessor' && result.applicationDataActivation === 'atomic'
-      && result.independentHealthCheck === 'verified' && result.rollback === 'verified' && result.tunnelRestoration === 'verified'
-      && result.silentInstall === true && result.automaticRelaunch === true) {
-      return {
-        kind: 'available',
-        platform: 'win32',
-        architecture: 'x64',
-        authorityEnrollment: 'verified',
-        packageAuthentication: 'verified',
-        consentBinding: 'version-and-predecessor',
-        applicationDataActivation: 'atomic',
-        independentHealthCheck: 'verified',
-        rollback: 'verified',
-        tunnelRestoration: 'verified',
-        silentInstall: true,
-        automaticRelaunch: true,
-      };
-    }
+    return parseNativeUpdateWorkerCapabilityReply(value, expected, UPDATE_WORKER_BUILD_ID);
   }
   if (result.kind === 'none' && fields(result, ['kind', 'safeToStart']) && result.safeToStart === true && value.generation !== null) return result;
   if (result.kind === 'recovered' && result.safeToStart === true && result.reason === 'PREAUTH_OWNER_RECOVERED'

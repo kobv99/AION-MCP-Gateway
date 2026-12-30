@@ -87,6 +87,9 @@ describe('desktop tray behavior', () => {
     expect(createTrayUpdateLabel(ready, 'en')).toBe('Install update v4.6.2');
     expect(createTrayUpdateLabel(downloading, 'th')).toBe('กำลังดาวน์โหลด v4.6.2 42%');
     expect(createTrayUpdateLabel(downloading, 'en')).toBe('Downloading v4.6.2 42%');
+    const manual: UpdateStatus = { ...ready, phase: 'available', mode: 'manual', canInstall: false };
+    expect(createTrayUpdateLabel(manual, 'th')).toBe('เปิด GitHub Release v4.6.2');
+    expect(createTrayUpdateLabel(manual, 'en')).toBe('Open GitHub Release v4.6.2');
     expect(createTrayToolTip('th')).toBe('lnwjud — ทำงานเบื้องหลัง');
     expect(createTrayToolTip('en')).toBe('lnwjud — running in background');
   });

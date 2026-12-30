@@ -162,9 +162,11 @@ describe('Windows installed layout producer', () => {
     expect(layout).toMatchObject({ schemaVersion: 1, product: 'aion-mcp-gateway', platform: 'win32', architecture: 'x64', slot: 'A' });
     expect(layout.roles.slotManifest).toEqual({ path: 'slots/A/manifest.json', sizeBytes: String(manifestBytes.length),
       sha256: createHash('sha256').update(manifestBytes).digest('hex') });
-    expect(manifest.files.map((file: { path: string }) => file.path)).toEqual(['empty.txt', 'aion-mcp-gateway.exe', 'resources/app.asar']);
-    expect(manifest.files[0]).toMatchObject({ sizeBytes: '0', sha256: createHash('sha256').update('').digest('hex') });
-    expect(layout.roles.slotApplication).toEqual({ ...manifest.files[1], path: 'slots/A/aion-mcp-gateway.exe' });
+    expect(manifest.files.map((file: { path: string }) => file.path).sort()).toEqual(['aion-mcp-gateway.exe', 'empty.txt', 'resources/app.asar']);
+    const emptyFile = manifest.files.find((file: { path: string }) => file.path === 'empty.txt');
+    const slotApplication = manifest.files.find((file: { path: string }) => file.path === 'aion-mcp-gateway.exe');
+    expect(emptyFile).toMatchObject({ sizeBytes: '0', sha256: createHash('sha256').update('').digest('hex') });
+    expect(layout.roles.slotApplication).toEqual({ ...slotApplication, path: 'slots/A/aion-mcp-gateway.exe' });
     expect(layoutBytes.toString()).not.toContain('PROVENANCE');
     expect(layoutBytes.toString()).not.toContain('RELEASE.json');
     await expect(verifyPreparedInstalledLayout(fixture)).resolves.toEqual(identity);

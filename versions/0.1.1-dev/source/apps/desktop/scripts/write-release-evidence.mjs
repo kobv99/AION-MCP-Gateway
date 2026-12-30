@@ -164,7 +164,7 @@ function inspectWindowsAuthenticode(artifacts) {
   ].join('\n');
   const windowsRoot = process.env.SystemRoot ?? process.env.WINDIR ?? 'C:\\Windows';
   const windowsPowerShellModulePath = path.join(windowsRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules');
-  const raw = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], {
+  const raw = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', command], {
     encoding: 'utf8',
     windowsHide: true,
     env: {

@@ -1,6 +1,17 @@
-# lnwjud release notes
+# AION and inherited upstream release notes
 
-Release history is maintained here for release authoring; the [README](README.md) contains installation and product documentation, while each [GitHub Release](https://github.com/engasnm111/lnwjud/releases) provides the public Highlights, Features, Fixes and downloads.
+This file keeps AION release notes separate from the inherited upstream history. AION entries describe this repository. The v5.x entries below retain their original lnwjud attribution and do not describe AION releases.
+
+## AION release history
+
+### What's new in v0.1.1-dev
+
+- Windows x64 NSIS installer and Portable package built from source commit `ac963cdd271a71c0ec7476e4c06d0ee5c89a657b`. See the [published AION prerelease](https://github.com/kobv99/AION-MCP-Gateway/releases/tag/v0.1.1-dev).
+- The in-app Windows installer accepts the NSIS package only after verifying the AION-signed release manifest and the exact installer SHA-256.
+
+## Preserved upstream lnwjud release history
+
+The following release sections describe upstream lnwjud history and remain attributed to its original repository.
 
 ### What's new in v5.9.7
 

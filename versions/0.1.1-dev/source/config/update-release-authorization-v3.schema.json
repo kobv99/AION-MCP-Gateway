@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kobv99/AION-MCP-Gateway/schemas/update-release-authorization-v3.schema.json",
+  "title": "AION Update Release Authorization V3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "keyId", "payload", "signature"],
+  "properties": {
+    "protocol": { "const": 3 },
+    "keyId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "payload": { "type": "string", "contentEncoding": "base64", "maxLength": 43692 },
+    "signature": { "type": "string", "contentEncoding": "base64", "minLength": 88, "maxLength": 88 }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "sizeBytes"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+        "sha256": { "$ref": "#/$defs/digest" },
+        "sizeBytes": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "repository", "release", "sourceCommit", "artifact", "workerProtocol", "serviceProtocol", "clientCompatibility", "migrationCompatibility", "signingKeyIdentity", "issuedAt", "expiresAt"],
+      "properties": {
+        "protocol": { "const": "aion-mcp-gateway.release-authorization.v3" },
+        "repository": { "const": "https://github.com/kobv99/AION-MCP-Gateway" },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["releaseId", "tag", "version", "sequence"],
+          "properties": {
+            "releaseId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+            "tag": { "type": "string", "pattern": "^v[0-9A-Za-z.+-]{1,96}$" },
+            "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$" },
+            "sequence": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" }
+          }
+        },
+        "sourceCommit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+        "artifact": { "$ref": "#/$defs/artifact" },
+        "workerProtocol": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "serviceProtocol": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "clientCompatibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minimumClientVersion", "maximumClientVersion", "minimumWorkerProtocol", "maximumWorkerProtocol", "minimumServiceProtocol", "maximumServiceProtocol", "authorizationProtocol"],
+          "properties": {
+            "minimumClientVersion": { "type": "string" },
+            "maximumClientVersion": { "type": "string" },
+            "minimumWorkerProtocol": { "type": "integer", "minimum": 1 },
+            "maximumWorkerProtocol": { "type": "integer", "minimum": 1 },
+            "minimumServiceProtocol": { "type": "integer", "minimum": 1 },
+            "maximumServiceProtocol": { "type": "integer", "minimum": 1 },
+            "authorizationProtocol": { "const": 3 }
+          }
+        },
+        "migrationCompatibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fromAuthorizationProtocol", "toAuthorizationProtocol", "fromWorkerProtocol", "toWorkerProtocol", "fromServiceProtocol", "toServiceProtocol", "fromDataSchema", "toDataSchema", "contractSha256", "strategy"],
+          "properties": {
+            "fromAuthorizationProtocol": { "type": "integer", "minimum": 1 },
+            "toAuthorizationProtocol": { "const": 3 },
+            "fromWorkerProtocol": { "type": "integer", "minimum": 1 },
+            "toWorkerProtocol": { "type": "integer", "minimum": 1 },
+            "fromServiceProtocol": { "type": "integer", "minimum": 1 },
+            "toServiceProtocol": { "type": "integer", "minimum": 1 },
+            "fromDataSchema": { "type": "integer", "minimum": 1 },
+            "toDataSchema": { "type": "integer", "minimum": 1 },
+            "contractSha256": { "$ref": "#/$defs/digest" },
+            "strategy": { "enum": ["manual-bootstrap", "dual-read-then-commit"] }
+          }
+        },
+        "signingKeyIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keyId", "algorithm", "spkiSha256"],
+          "properties": {
+            "keyId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+            "algorithm": { "const": "ecdsa-p256-sha256-p1363" },
+            "spkiSha256": { "$ref": "#/$defs/digest" }
+          }
+        },
+        "issuedAt": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,11})$" },
+        "expiresAt": { "type": "string", "pattern": "^[1-9][0-9]{0,11}$" }
+      }
+    }
+  }
+}

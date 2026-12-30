@@ -22,7 +22,7 @@ internal sealed class EvidenceFixture : IDisposable
         Payload["artifact"]!["sizeBytes"] = Wire.Decimal((ulong)installer.Length);
         Payload["recoveryAuthorization"]!["candidateArtifactSha256"] = ReleaseTrustPolicy.Hash(installer);
         Provenance = new JsonObject { ["product"] = "aion-mcp-gateway", ["version"] = "5.9.1", ["platform"] = "win32", ["arch"] = "x64",
-            ["source"] = new JsonObject { ["repository"] = "https://github.com/engasnm111/lnwjud", ["commit"] = new string('a', 40), ["dirty"] = false },
+            ["source"] = new JsonObject { ["repository"] = "https://github.com/kobv99/AION-MCP-Gateway", ["commit"] = new string('a', 40), ["dirty"] = false },
             ["build"] = new JsonObject { ["environment"] = "github-actions", ["runId"] = "123", ["runAttempt"] = "1", ["ref"] = "refs/heads/main" },
             ["artifacts"] = new JsonArray(Payload["artifact"]!.DeepClone()) };
         var provenance = Wire.Encode(Provenance);

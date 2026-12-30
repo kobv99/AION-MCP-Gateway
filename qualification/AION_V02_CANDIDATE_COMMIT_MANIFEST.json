@@ -1,0 +1,1333 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T10:07:39.551Z",
+  "candidateWorktree": "D:\\Dev\\AION-MCP-Gateway\\.git-update-worktree\\.candidate-native-transaction",
+  "candidateSourceRoot": "versions/0.1.1-dev/source",
+  "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "candidateCommit": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "state": "DIRTY_UNCOMMITTED",
+  "commitCreated": false,
+  "generatedBuildOutputsExcluded": true,
+  "sourceOverlayDigestAlgorithm": "SHA-256 over UTF-8 records ordered by ordinal path string, each path<TAB>fileSha256, LF-delimited with one trailing LF",
+  "sourceOverlayDigestSha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "sourcePathCount": 86,
+  "addedCount": 23,
+  "modifiedCount": 63,
+  "deletedCount": 0,
+  "sourceFiles": [
+    {
+      "path": "versions/0.1.1-dev/source/.github/workflows/aion-v02-candidate-qualification.yml",
+      "status": "added",
+      "bytes": 5937,
+      "sha256": "b52605f6b46efee0e1163e0335a335f1b94853beaa213e35283a12a17c9ca2ba"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/.github/workflows/ci.yml",
+      "status": "modified",
+      "bytes": 45063,
+      "sha256": "e0cee0c2d0c3de03dd8695dad30df0ff10394b9200c7e14f78ffde20730ea270"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/README.md",
+      "status": "modified",
+      "bytes": 3355,
+      "sha256": "547fb67976c836043dcebc56dc6dacf75afaebff3f1990d29eaf6996002b803b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/RELEASE_NOTES.md",
+      "status": "modified",
+      "bytes": 146741,
+      "sha256": "345cb5c1bdf036555223dd39601df78558c0cbb57d1d7dc836026d78f1def689"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/package.json",
+      "status": "modified",
+      "bytes": 5506,
+      "sha256": "81214f3d5f8321b2991cf01ec0ee19c08519f05ef23b2ddddddd97533e7c59cb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/prepare-tunnel-client.mjs",
+      "status": "modified",
+      "bytes": 14966,
+      "sha256": "ace9d6f2c0a044c26506a5ac1648ae79203d32fd80f3d4a9548cf9bc196b6c3b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/windows-update-layout.mjs",
+      "status": "modified",
+      "bytes": 9145,
+      "sha256": "35a823fcc5b40597340be25f76729413d29dbb5452b2e65927371fea37da83b9"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs",
+      "status": "modified",
+      "bytes": 14663,
+      "sha256": "1f8f89b07a82e868a67082daca0f42e34c5aa90204261992e6ac0177aff6df0d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts",
+      "status": "added",
+      "bytes": 15108,
+      "sha256": "7ab65b1ef3d66d339d66170620d45a35683269f9aa6926da6db20215c99b9038"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/desktop-services.ts",
+      "status": "modified",
+      "bytes": 210028,
+      "sha256": "1020144be49f0ddc5506ce6feeef2623c817b5e3a1696a7b852ec64704b93a71"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/main.ts",
+      "status": "modified",
+      "bytes": 198185,
+      "sha256": "d1101ec0347e022e33a3f11eca87a201725f589c3a35d52a566f71a2e40ce41b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-i18n.ts",
+      "status": "modified",
+      "bytes": 19299,
+      "sha256": "62f95cb49a193b9fb0b1d76b474d18907acaa33ed6d3d9f7d1f5aedd134e50e6"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-capability-contract.ts",
+      "status": "added",
+      "bytes": 5840,
+      "sha256": "2632adb749dbcac16275a6bb27f26f85c2b55f3cdbce20294f5f8bab8f8df3ed"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-client.ts",
+      "status": "modified",
+      "bytes": 11902,
+      "sha256": "04f5ab40588c63b97503b6018791fdb34d3906ee0a7aec9fa30e026682a48928"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/tray.ts",
+      "status": "modified",
+      "bytes": 3199,
+      "sha256": "4902001137fa20ed001171b711328b6d6e37bc2b389b7b67534016966770f692"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/update-authority-contract.ts",
+      "status": "added",
+      "bytes": 1560,
+      "sha256": "266d0a5244ddd1f8cbea3b9c38f6dcdf8fb2005366277d7fa4a2c7104b8b0b6e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts",
+      "status": "modified",
+      "bytes": 362,
+      "sha256": "99451817dee1bf1d69aa5060ec4db851a533020dba40a115ff6a39ad9f2779d9"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/preload/index.ts",
+      "status": "modified",
+      "bytes": 101942,
+      "sha256": "84966572f60d99209ad49feeb3cf6b0086ba9320fa5bc7bb904f2cbb55e0f95d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/App.tsx",
+      "status": "modified",
+      "bytes": 49934,
+      "sha256": "b501aa3e7838ed0c97c068077792c2a0cb65eb1aeb495e5cb9cbadea291f8d8e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/features/shell/AppShell.tsx",
+      "status": "modified",
+      "bytes": 8044,
+      "sha256": "ec55c41292cb306e3b3e7a18a699ea2f4e7d23ac3707633f7531dfdadf746770"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/i18n/messages.ts",
+      "status": "modified",
+      "bytes": 304557,
+      "sha256": "505978c5b66bce512f15a3859ffbc9e39ddf9052445a935c56e9b6d382cb6237"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs",
+      "status": "added",
+      "bytes": 19887,
+      "sha256": "81213cb8f3afd69e5b63e44c626e019cf8b60fabb6c6fe3f7ac8ebe44411247c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/native-update-bridge.node.test.mjs",
+      "status": "added",
+      "bytes": 10805,
+      "sha256": "681f063cfc9288e7843a698496ce28f2eed8e7c669fdc44c06546b00746d2c93"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/native-update-runtime.test.ts",
+      "status": "modified",
+      "bytes": 4228,
+      "sha256": "15940f23130f70f95e08fb5a9710910cc0d74d04eac5d070f307849f89dcd08d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs",
+      "status": "added",
+      "bytes": 15410,
+      "sha256": "f1ab42eedae15fde3b625778aa29045ed8815f27fca5a1a6cfbdb1af46e96497"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/tray.test.ts",
+      "status": "modified",
+      "bytes": 5070,
+      "sha256": "d78ab6cef7871cfcdc05996cfa34b0044c3424f008c7e4414e19fd59c4a9703d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.node.test.mjs",
+      "status": "added",
+      "bytes": 2321,
+      "sha256": "48ef93e855ccdd01f0e86cb1a2b359d8e075a465e09e0667bd950d565c50be42"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.test.ts",
+      "status": "added",
+      "bytes": 1351,
+      "sha256": "83a918ce820522132a72844f9a758e3979de3e2065897d56e08bfc6943b2fb23"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-version-ui.test.ts",
+      "status": "modified",
+      "bytes": 15883,
+      "sha256": "3779720dc1744c53e4ccff73a401c4e319cdf7ab6d5b9aafcae32e12cddb4d39"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/config/release-scope.json",
+      "status": "modified",
+      "bytes": 268,
+      "sha256": "d52686f5514acf9b3da761bbe4031f92a59e1ef193c28fd7858e65e74b63e164"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/config/update-release-authorization-v3.schema.json",
+      "status": "added",
+      "bytes": 4922,
+      "sha256": "6859c76ec49f6120f8adfd0ce90d821a48835aa891c47eb743e5b324f66fe629"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/docs/development/PACKAGING_WINDOWS.md",
+      "status": "modified",
+      "bytes": 20105,
+      "sha256": "c53667fe837f2bb5b0696aa37490dccbf66808584f7d0ba0de3db7d1eb4e5eb5"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/eslint.config.mjs",
+      "status": "modified",
+      "bytes": 1355,
+      "sha256": "a0f3ba5f8e9483777b29769abb9dce14797f51163bbf5ea3434ae57867faf78d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionReleaseAuthorizationV3.cs",
+      "status": "added",
+      "bytes": 22639,
+      "sha256": "39932b02d65df9a7ab33ee6b88d96f224d0e20086556d902dada0706fdc3159f"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionUpdateAuthorityContract.cs",
+      "status": "added",
+      "bytes": 1835,
+      "sha256": "c6cf14c2d7189c09c19e10d8e382fdd120095b90bc06dffe5740ea9b12836bf1"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionV3HealthEvidenceContract.cs",
+      "status": "added",
+      "bytes": 7166,
+      "sha256": "a1bfd9fca2e8815fcea88523337e40c7558c172bc234417d2e6f91a5797cfa7c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionV3ServiceAdmission.cs",
+      "status": "added",
+      "bytes": 15870,
+      "sha256": "244b9d6c622b1882b5c827b94a37e5b542d9d3e522bc41c039437f0f22f10a75"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/EnrollmentPreflight.cs",
+      "status": "modified",
+      "bytes": 17838,
+      "sha256": "32731dfec9e53e3b0fd086b182e98d526e52ebb6efe40fd146597108a6037a9a"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/Journal.cs",
+      "status": "modified",
+      "bytes": 17231,
+      "sha256": "a13180cad307a99de594e5340ae393e6843a0ec7de0ffe6bcee399c6417c67fa"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/README.md",
+      "status": "modified",
+      "bytes": 18198,
+      "sha256": "1f1f354f32a032b0de13387c91f69d9b5ceb5741976cb44e8281ac29e7a7beb0"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/ReleaseSchema.cs",
+      "status": "modified",
+      "bytes": 11013,
+      "sha256": "89ef5dd069bf1bf9a6f316235206fc3bfed53d9e189300656dfd32decc5c3097"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/ReleaseTrustPolicy.cs",
+      "status": "modified",
+      "bytes": 10338,
+      "sha256": "a7d7fe312d425ef8289bd6e66c7d59c0924c2f4d5c1b81139aef603adae1e838"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/WindowsUpdateWorker.csproj",
+      "status": "modified",
+      "bytes": 1729,
+      "sha256": "5f55aa118b1eeca0061e847ae8df1a890c886d688ccb550489a6f93153218ffe"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionReleaseAuthorizationV3Tests.cs",
+      "status": "added",
+      "bytes": 8609,
+      "sha256": "be076046aed2a490ed92501dc71c885016f7ac68abd21a9433f848cdef6b525b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionUpdateAuthorityContractTests.cs",
+      "status": "added",
+      "bytes": 3574,
+      "sha256": "9af058a636f35f7f3ac6ee5343cb490a15f634791f0d774793e40af244b24d3c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionV3ServiceAdmissionTests.cs",
+      "status": "added",
+      "bytes": 17628,
+      "sha256": "1a09132659394c58f1e0acf3c6fb576438c0ad778c25ebd9f2d33cc23d5b005a"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/Program.cs",
+      "status": "modified",
+      "bytes": 33840,
+      "sha256": "9818ccb97927856b6a48d5e99f194fce88b447ea17dfc3941dc4a9485ffb7f77"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseBuildEvidenceTests.cs",
+      "status": "modified",
+      "bytes": 14197,
+      "sha256": "c24b5bafbaaba6defa7c4c25c8c53f8d3780a957436011448c2c0353ecde003e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseMetadataTests.cs",
+      "status": "modified",
+      "bytes": 42697,
+      "sha256": "92ea992fe1cae6d878578de8e21ee819564261310ac0ec83cbf534a05f70eefa"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/WindowsUpdateWorker.Tests.csproj",
+      "status": "modified",
+      "bytes": 611,
+      "sha256": "6b1ba527b88596517d673115e1b12c027893ace348d2a5013969d8e1c66ee356"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/EnrollmentAttestationPreflight.cs",
+      "status": "modified",
+      "bytes": 14040,
+      "sha256": "618da93dc398ce22c8a8274cf8fbf58168142ffef217748228e5ab915095c8a7"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsContainmentHelper.csproj",
+      "status": "modified",
+      "bytes": 3984,
+      "sha256": "5032ef2e5c26fae7a938dcf1951cc688f6ddd8ca245da4a40482b82e1119021b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsServiceUpdateRuntime.cs",
+      "status": "modified",
+      "bytes": 31891,
+      "sha256": "889c5e0242cc0fca40a5dc9b1a676afa0266f465cee66bfd006fa765991b7f7c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/ContainmentNativeTests.csproj",
+      "status": "modified",
+      "bytes": 6593,
+      "sha256": "f05eb8b01dd13db4e10e78342fa286ebbdb3062eae89fdf588411392a8021d19"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/EnrollmentAttestationTests.cs",
+      "status": "modified",
+      "bytes": 18831,
+      "sha256": "a3f7fd92daa8e3d89914fa09d5bdec471748cd063966d8b622311c6b7f6cf67b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/NativeUpdateTransactionTests.cs",
+      "status": "modified",
+      "bytes": 13453,
+      "sha256": "e387eb177a19dc138b344f065bd3a0adf338f38dfba7dbfc56b152926e9cc606"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/package.json",
+      "status": "modified",
+      "bytes": 6337,
+      "sha256": "3322b364bf596a18ddb40b53dbaf3d7d20be7d2eeb2e19591cd0221b4cde5272"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/capabilities/src/containment-integrity.generated.ts",
+      "status": "modified",
+      "bytes": 352,
+      "sha256": "8d864990469ad172818c25209d8465a0f495f1ce097a7b0f6aada24e2f53decb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/ipc-contracts/src/index.ts",
+      "status": "modified",
+      "bytes": 65563,
+      "sha256": "9cfb2aa02fe0b4e3b25a62bb6c128a97ea91097f257551cc7c23575053718209"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/mcp-server/src/tools/session-tools.test.ts",
+      "status": "modified",
+      "bytes": 33996,
+      "sha256": "6b1e94186d24298b07e4b08540af7b500ac368bc2d7cec92adaaf00bb72c2e36"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/package.json",
+      "status": "modified",
+      "bytes": 537,
+      "sha256": "8e4e1cd94d94f72155d43705d34379e1c25b927332553f966a9526ad4189445d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/index.ts",
+      "status": "modified",
+      "bytes": 641,
+      "sha256": "35138485aca2e82d4d3466e600ad11d2d16df978ce26636c2885c3d10c2ebd0e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-native-authority.ts",
+      "status": "modified",
+      "bytes": 58885,
+      "sha256": "db6c5f89cc9508e076360fe7d10eae44a34e4bac66d48a530555e5142594fceb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts",
+      "status": "added",
+      "bytes": 19659,
+      "sha256": "9e06edc457b722abecd9762c49093f7861c7e74c4c4de18a07a16ab8fedefa86"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.node.test.mjs",
+      "status": "added",
+      "bytes": 19987,
+      "sha256": "05c131007e6ed4addcd05fff7ee22ccac127a098a2a20090bafc73f5cf1da50e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.ts",
+      "status": "added",
+      "bytes": 33028,
+      "sha256": "d474443f2389d40349f6d41a3f6a0f0dc3f19f27776bfd63a0dffd4aafbfb74d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-contract.ts",
+      "status": "added",
+      "bytes": 1190,
+      "sha256": "d1cd16c5e80bf731e041f177ca2ba4023d5a9c37585b99cf246fd4d5ecf07830"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/tsconfig.json",
+      "status": "modified",
+      "bytes": 329,
+      "sha256": "17af2fef68f65765a64ebf9454ef3613e7adb8549fa3c676f80f311f2abf6c5c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+      "status": "added",
+      "bytes": 7227,
+      "sha256": "51e7d34c81364fe120e7391e7d9ade4a86ef6071d6e0e6a86bfbda9382629ddd"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "added",
+      "bytes": 1668,
+      "sha256": "a029983775d0c53d0937188a546000c9af34cd6f32cfea602d849c1174b0d35c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.mjs",
+      "status": "modified",
+      "bytes": 13941,
+      "sha256": "f8055cbdd8c04742bfa2d79ddf22911e1e17d439f150a00ca62932f8f98cbbc8"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.test.mjs",
+      "status": "modified",
+      "bytes": 13826,
+      "sha256": "85d950cd6dcba964cc065ffba6592efaf7465caddce3f25ed650a43f01713a70"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/keyfree-signing-evidence.test.mjs",
+      "status": "modified",
+      "bytes": 26998,
+      "sha256": "2925cca92b57cbe4c83aba334a804833d6c8467bda25305a5260e3b3f88ab2d3"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.mjs",
+      "status": "modified",
+      "bytes": 4443,
+      "sha256": "a269f1f2b0bc4fd86242a2d3dedaab512b3ef42d2f2fe84faf2e69cb6adcaf46"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.test.mjs",
+      "status": "modified",
+      "bytes": 19614,
+      "sha256": "89f2f4b54f717198d7b3b9031ed0be67a200c2a5c7e417dc7905e50037bde12e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.mjs",
+      "status": "modified",
+      "bytes": 18083,
+      "sha256": "4c1287128035ba8fdc6c16991f6eefc44ead73011018544f7e5da22a57500bac"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.test.mjs",
+      "status": "modified",
+      "bytes": 21929,
+      "sha256": "29dbd1a0bc820d4d84d65fabee86c72743ef2fce8cd9911602f92b414a765b45"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/verify-manual-release-scope.mjs",
+      "status": "modified",
+      "bytes": 2747,
+      "sha256": "8d2d81ef5eb214db7eb415223f7afe9f6d7b11eb14e9ece03cb527bc2c0b7f26"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/fixtures/update-release/release-identity-v1.json",
+      "status": "modified",
+      "bytes": 3515,
+      "sha256": "e20cfe09f3c185e988aad048ec0d4ecbb7b19998bd999e84264be1f48b1e8e90"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/integration/mcp-development-flow.test.ts",
+      "status": "modified",
+      "bytes": 10519,
+      "sha256": "62230127a7d13b6927e76dc5d21d833deb057f33a5d86fc9f1ee1a8912791f88"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/desktop-packaging.test.ts",
+      "status": "modified",
+      "bytes": 25518,
+      "sha256": "c2e552c6106070e5e1115498ec63a4bed677455f32021d59595c653d97c7b428"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/tunnel-stdio-layout.test.ts",
+      "status": "modified",
+      "bytes": 3071,
+      "sha256": "de8dd2393d79e99204bd278b78a51d9df86408c9bbd724a61127020f9d21cc51"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts",
+      "status": "modified",
+      "bytes": 16650,
+      "sha256": "c8d8c73f4093da04701eb4afa3ba8153cfe434c7c21c0154abf4eb71f37dbf65"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/auto-update-acceptance.test.ts",
+      "status": "modified",
+      "bytes": 14401,
+      "sha256": "be14f10bd7d798ca427b967accfca54546786ef73363bfab7d50924660b3068d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/public-repo-hygiene.test.ts",
+      "status": "modified",
+      "bytes": 11837,
+      "sha256": "0594849dc414aaa1b71f5aaa9da43079ff766be6c399a88c6116395238db2cba"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/release-notes.test.ts",
+      "status": "modified",
+      "bytes": 10363,
+      "sha256": "885352d8bdb913098332a94c1b8dbc9ec9ef917922711ca2153e56b18f8b9eae"
+    }
+  ],
+  "candidateCiWorkflow": {
+    "path": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "status": "added",
+    "bytes": 14223,
+    "sha256": "600cde16443d08010f97237a51807c83a8c976c779b9c2fcd746dc25d0166974",
+    "trigger": "push to candidate/v0.2-qualification only; all required outcome gates enforced",
+    "permissions": {
+      "contents": "read"
+    },
+    "signingSecrets": false,
+    "releasePublication": false,
+    "includedInSourceOverlay": false
+  },
+  "totalReviewPaths": 87,
+  "completeReviewPatchPath": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_COMPLETE_REVIEW.patch",
+  "completeReviewPatchSha256": "b319b5bd0e612acc05110fdfb177940e1afc55a4dce7004af536a985da346215",
+  "lockfile": {
+    "path": "versions/0.1.1-dev/source/pnpm-lock.yaml",
+    "sha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb"
+  },
+  "historicalSnapshot": {
+    "inputManifestSha256": "8c9c0fa13aeb7cfe4df95252fd6e7a0469f87eb370d43c7a82df7072c139dcf5",
+    "inputSourceOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157",
+    "inputReviewPatchSha256": "6ff35b1c7f48d6130209a21ef912d44ed0e9171ba6e3ab273ac8c7d2c1eae7d4",
+    "inputTestResultsSha256": "c2d69e524ac1665a7f12714f733f2340b34d34feb563a81e7f272aa8db79b299",
+    "evidenceCopies": [
+      "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST_PRE_BLOCKER_RESOLUTION.json",
+      "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY_PRE_BLOCKER_RESOLUTION.patch",
+      "qualification/AION_V02_CANDIDATE_TEST_RESULTS_PRE_BLOCKER_RESOLUTION.json"
+    ],
+    "previousManifestDocumentSha256": "121d3a14b88dfde03af7e4b0540f824aa65c5be5dcbdd623384f3c6b68ed0eb5",
+    "previousSourceOverlayDigestSha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3",
+    "previousOverlayDigestReproducedFromPublishedManifest": true,
+    "earlierOverlayDigestSha256": "59fda0404d2a6954fe186485d969905ed8eb14ffeefe0912a4ae95e71364f788",
+    "earlierOverlayDigestStatus": "UNVERIFIED",
+    "earlierOverlayDigestNote": "The prior published manifest file rows did not reproduce this earlier declared digest under the documented algorithm. This observation is preserved and is not rewritten to match the current snapshot.",
+    "frozenReviewManifestDocumentSha256": "99e41a92d95f1fe81fcb453d3adf3bbc4f985903828102677e8da3eb96f69792",
+    "frozenReviewSourceOverlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4",
+    "frozenReviewPatchSha256": "76006d26bf5a4642ebc531b0403083e497edbf7cee52c76398a1da5a6533f88c",
+    "frozenReviewTestResultsSha256": "6962ebd1bade40b7431fb9d14be70855f744d13dd67f92da96a65c057fec4981"
+  },
+  "exclusions": [
+    "node_modules",
+    "runtime credentials and secrets",
+    "user data and profiles",
+    "cache directories",
+    "generated bin/obj/dist artifacts",
+    "qualification evidence files"
+  ],
+  "files": [
+    {
+      "path": "versions/0.1.1-dev/source/.github/workflows/aion-v02-candidate-qualification.yml",
+      "status": "added",
+      "bytes": 5937,
+      "sha256": "b52605f6b46efee0e1163e0335a335f1b94853beaa213e35283a12a17c9ca2ba"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/.github/workflows/ci.yml",
+      "status": "modified",
+      "bytes": 45063,
+      "sha256": "e0cee0c2d0c3de03dd8695dad30df0ff10394b9200c7e14f78ffde20730ea270"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/README.md",
+      "status": "modified",
+      "bytes": 3355,
+      "sha256": "547fb67976c836043dcebc56dc6dacf75afaebff3f1990d29eaf6996002b803b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/RELEASE_NOTES.md",
+      "status": "modified",
+      "bytes": 146741,
+      "sha256": "345cb5c1bdf036555223dd39601df78558c0cbb57d1d7dc836026d78f1def689"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/package.json",
+      "status": "modified",
+      "bytes": 5506,
+      "sha256": "81214f3d5f8321b2991cf01ec0ee19c08519f05ef23b2ddddddd97533e7c59cb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/prepare-tunnel-client.mjs",
+      "status": "modified",
+      "bytes": 14966,
+      "sha256": "ace9d6f2c0a044c26506a5ac1648ae79203d32fd80f3d4a9548cf9bc196b6c3b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/windows-update-layout.mjs",
+      "status": "modified",
+      "bytes": 9145,
+      "sha256": "35a823fcc5b40597340be25f76729413d29dbb5452b2e65927371fea37da83b9"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs",
+      "status": "modified",
+      "bytes": 14663,
+      "sha256": "1f8f89b07a82e868a67082daca0f42e34c5aa90204261992e6ac0177aff6df0d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts",
+      "status": "added",
+      "bytes": 15108,
+      "sha256": "7ab65b1ef3d66d339d66170620d45a35683269f9aa6926da6db20215c99b9038"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/desktop-services.ts",
+      "status": "modified",
+      "bytes": 210028,
+      "sha256": "1020144be49f0ddc5506ce6feeef2623c817b5e3a1696a7b852ec64704b93a71"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/main.ts",
+      "status": "modified",
+      "bytes": 198185,
+      "sha256": "d1101ec0347e022e33a3f11eca87a201725f589c3a35d52a566f71a2e40ce41b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-i18n.ts",
+      "status": "modified",
+      "bytes": 19299,
+      "sha256": "62f95cb49a193b9fb0b1d76b474d18907acaa33ed6d3d9f7d1f5aedd134e50e6"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-capability-contract.ts",
+      "status": "added",
+      "bytes": 5840,
+      "sha256": "2632adb749dbcac16275a6bb27f26f85c2b55f3cdbce20294f5f8bab8f8df3ed"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-client.ts",
+      "status": "modified",
+      "bytes": 11902,
+      "sha256": "04f5ab40588c63b97503b6018791fdb34d3906ee0a7aec9fa30e026682a48928"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/tray.ts",
+      "status": "modified",
+      "bytes": 3199,
+      "sha256": "4902001137fa20ed001171b711328b6d6e37bc2b389b7b67534016966770f692"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/update-authority-contract.ts",
+      "status": "added",
+      "bytes": 1560,
+      "sha256": "266d0a5244ddd1f8cbea3b9c38f6dcdf8fb2005366277d7fa4a2c7104b8b0b6e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts",
+      "status": "modified",
+      "bytes": 362,
+      "sha256": "99451817dee1bf1d69aa5060ec4db851a533020dba40a115ff6a39ad9f2779d9"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/preload/index.ts",
+      "status": "modified",
+      "bytes": 101942,
+      "sha256": "84966572f60d99209ad49feeb3cf6b0086ba9320fa5bc7bb904f2cbb55e0f95d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/App.tsx",
+      "status": "modified",
+      "bytes": 49934,
+      "sha256": "b501aa3e7838ed0c97c068077792c2a0cb65eb1aeb495e5cb9cbadea291f8d8e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/features/shell/AppShell.tsx",
+      "status": "modified",
+      "bytes": 8044,
+      "sha256": "ec55c41292cb306e3b3e7a18a699ea2f4e7d23ac3707633f7531dfdadf746770"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/src/renderer/i18n/messages.ts",
+      "status": "modified",
+      "bytes": 304557,
+      "sha256": "505978c5b66bce512f15a3859ffbc9e39ddf9052445a935c56e9b6d382cb6237"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs",
+      "status": "added",
+      "bytes": 19887,
+      "sha256": "81213cb8f3afd69e5b63e44c626e019cf8b60fabb6c6fe3f7ac8ebe44411247c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/native-update-bridge.node.test.mjs",
+      "status": "added",
+      "bytes": 10805,
+      "sha256": "681f063cfc9288e7843a698496ce28f2eed8e7c669fdc44c06546b00746d2c93"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/native-update-runtime.test.ts",
+      "status": "modified",
+      "bytes": 4228,
+      "sha256": "15940f23130f70f95e08fb5a9710910cc0d74d04eac5d070f307849f89dcd08d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs",
+      "status": "added",
+      "bytes": 15410,
+      "sha256": "f1ab42eedae15fde3b625778aa29045ed8815f27fca5a1a6cfbdb1af46e96497"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/tray.test.ts",
+      "status": "modified",
+      "bytes": 5070,
+      "sha256": "d78ab6cef7871cfcdc05996cfa34b0044c3424f008c7e4414e19fd59c4a9703d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.node.test.mjs",
+      "status": "added",
+      "bytes": 2321,
+      "sha256": "48ef93e855ccdd01f0e86cb1a2b359d8e075a465e09e0667bd950d565c50be42"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.test.ts",
+      "status": "added",
+      "bytes": 1351,
+      "sha256": "83a918ce820522132a72844f9a758e3979de3e2065897d56e08bfc6943b2fb23"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/apps/desktop/tests/update-version-ui.test.ts",
+      "status": "modified",
+      "bytes": 15883,
+      "sha256": "3779720dc1744c53e4ccff73a401c4e319cdf7ab6d5b9aafcae32e12cddb4d39"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/config/release-scope.json",
+      "status": "modified",
+      "bytes": 268,
+      "sha256": "d52686f5514acf9b3da761bbe4031f92a59e1ef193c28fd7858e65e74b63e164"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/config/update-release-authorization-v3.schema.json",
+      "status": "added",
+      "bytes": 4922,
+      "sha256": "6859c76ec49f6120f8adfd0ce90d821a48835aa891c47eb743e5b324f66fe629"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/docs/development/PACKAGING_WINDOWS.md",
+      "status": "modified",
+      "bytes": 20105,
+      "sha256": "c53667fe837f2bb5b0696aa37490dccbf66808584f7d0ba0de3db7d1eb4e5eb5"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/eslint.config.mjs",
+      "status": "modified",
+      "bytes": 1355,
+      "sha256": "a0f3ba5f8e9483777b29769abb9dce14797f51163bbf5ea3434ae57867faf78d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionReleaseAuthorizationV3.cs",
+      "status": "added",
+      "bytes": 22639,
+      "sha256": "39932b02d65df9a7ab33ee6b88d96f224d0e20086556d902dada0706fdc3159f"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionUpdateAuthorityContract.cs",
+      "status": "added",
+      "bytes": 1835,
+      "sha256": "c6cf14c2d7189c09c19e10d8e382fdd120095b90bc06dffe5740ea9b12836bf1"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionV3HealthEvidenceContract.cs",
+      "status": "added",
+      "bytes": 7166,
+      "sha256": "a1bfd9fca2e8815fcea88523337e40c7558c172bc234417d2e6f91a5797cfa7c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/AionV3ServiceAdmission.cs",
+      "status": "added",
+      "bytes": 15870,
+      "sha256": "244b9d6c622b1882b5c827b94a37e5b542d9d3e522bc41c039437f0f22f10a75"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/EnrollmentPreflight.cs",
+      "status": "modified",
+      "bytes": 17838,
+      "sha256": "32731dfec9e53e3b0fd086b182e98d526e52ebb6efe40fd146597108a6037a9a"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/Journal.cs",
+      "status": "modified",
+      "bytes": 17231,
+      "sha256": "a13180cad307a99de594e5340ae393e6843a0ec7de0ffe6bcee399c6417c67fa"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/README.md",
+      "status": "modified",
+      "bytes": 18198,
+      "sha256": "1f1f354f32a032b0de13387c91f69d9b5ceb5741976cb44e8281ac29e7a7beb0"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/ReleaseSchema.cs",
+      "status": "modified",
+      "bytes": 11013,
+      "sha256": "89ef5dd069bf1bf9a6f316235206fc3bfed53d9e189300656dfd32decc5c3097"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/ReleaseTrustPolicy.cs",
+      "status": "modified",
+      "bytes": 10338,
+      "sha256": "a7d7fe312d425ef8289bd6e66c7d59c0924c2f4d5c1b81139aef603adae1e838"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/WindowsUpdateWorker.csproj",
+      "status": "modified",
+      "bytes": 1729,
+      "sha256": "5f55aa118b1eeca0061e847ae8df1a890c886d688ccb550489a6f93153218ffe"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionReleaseAuthorizationV3Tests.cs",
+      "status": "added",
+      "bytes": 8609,
+      "sha256": "be076046aed2a490ed92501dc71c885016f7ac68abd21a9433f848cdef6b525b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionUpdateAuthorityContractTests.cs",
+      "status": "added",
+      "bytes": 3574,
+      "sha256": "9af058a636f35f7f3ac6ee5343cb490a15f634791f0d774793e40af244b24d3c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/AionV3ServiceAdmissionTests.cs",
+      "status": "added",
+      "bytes": 17628,
+      "sha256": "1a09132659394c58f1e0acf3c6fb576438c0ad778c25ebd9f2d33cc23d5b005a"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/Program.cs",
+      "status": "modified",
+      "bytes": 33840,
+      "sha256": "9818ccb97927856b6a48d5e99f194fce88b447ea17dfc3941dc4a9485ffb7f77"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseBuildEvidenceTests.cs",
+      "status": "modified",
+      "bytes": 14197,
+      "sha256": "c24b5bafbaaba6defa7c4c25c8c53f8d3780a957436011448c2c0353ecde003e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseMetadataTests.cs",
+      "status": "modified",
+      "bytes": 42697,
+      "sha256": "92ea992fe1cae6d878578de8e21ee819564261310ac0ec83cbf534a05f70eefa"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/update-worker/tests/WindowsUpdateWorker.Tests.csproj",
+      "status": "modified",
+      "bytes": 611,
+      "sha256": "6b1ba527b88596517d673115e1b12c027893ace348d2a5013969d8e1c66ee356"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/EnrollmentAttestationPreflight.cs",
+      "status": "modified",
+      "bytes": 14040,
+      "sha256": "618da93dc398ce22c8a8274cf8fbf58168142ffef217748228e5ab915095c8a7"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsContainmentHelper.csproj",
+      "status": "modified",
+      "bytes": 3984,
+      "sha256": "5032ef2e5c26fae7a938dcf1951cc688f6ddd8ca245da4a40482b82e1119021b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsServiceUpdateRuntime.cs",
+      "status": "modified",
+      "bytes": 31891,
+      "sha256": "889c5e0242cc0fca40a5dc9b1a676afa0266f465cee66bfd006fa765991b7f7c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/ContainmentNativeTests.csproj",
+      "status": "modified",
+      "bytes": 6593,
+      "sha256": "f05eb8b01dd13db4e10e78342fa286ebbdb3062eae89fdf588411392a8021d19"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/EnrollmentAttestationTests.cs",
+      "status": "modified",
+      "bytes": 18831,
+      "sha256": "a3f7fd92daa8e3d89914fa09d5bdec471748cd063966d8b622311c6b7f6cf67b"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/windows-containment-helper/tests/NativeUpdateTransactionTests.cs",
+      "status": "modified",
+      "bytes": 13453,
+      "sha256": "e387eb177a19dc138b344f065bd3a0adf338f38dfba7dbfc56b152926e9cc606"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/package.json",
+      "status": "modified",
+      "bytes": 6337,
+      "sha256": "3322b364bf596a18ddb40b53dbaf3d7d20be7d2eeb2e19591cd0221b4cde5272"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/capabilities/src/containment-integrity.generated.ts",
+      "status": "modified",
+      "bytes": 352,
+      "sha256": "8d864990469ad172818c25209d8465a0f495f1ce097a7b0f6aada24e2f53decb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/ipc-contracts/src/index.ts",
+      "status": "modified",
+      "bytes": 65563,
+      "sha256": "9cfb2aa02fe0b4e3b25a62bb6c128a97ea91097f257551cc7c23575053718209"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/mcp-server/src/tools/session-tools.test.ts",
+      "status": "modified",
+      "bytes": 33996,
+      "sha256": "6b1e94186d24298b07e4b08540af7b500ac368bc2d7cec92adaaf00bb72c2e36"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/package.json",
+      "status": "modified",
+      "bytes": 537,
+      "sha256": "8e4e1cd94d94f72155d43705d34379e1c25b927332553f966a9526ad4189445d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/index.ts",
+      "status": "modified",
+      "bytes": 641,
+      "sha256": "35138485aca2e82d4d3466e600ad11d2d16df978ce26636c2885c3d10c2ebd0e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-native-authority.ts",
+      "status": "modified",
+      "bytes": 58885,
+      "sha256": "db6c5f89cc9508e076360fe7d10eae44a34e4bac66d48a530555e5142594fceb"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts",
+      "status": "added",
+      "bytes": 19659,
+      "sha256": "9e06edc457b722abecd9762c49093f7861c7e74c4c4de18a07a16ab8fedefa86"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.node.test.mjs",
+      "status": "added",
+      "bytes": 19987,
+      "sha256": "05c131007e6ed4addcd05fff7ee22ccac127a098a2a20090bafc73f5cf1da50e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.ts",
+      "status": "added",
+      "bytes": 33028,
+      "sha256": "d474443f2389d40349f6d41a3f6a0f0dc3f19f27776bfd63a0dffd4aafbfb74d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/src/windows-update-service-contract.ts",
+      "status": "added",
+      "bytes": 1190,
+      "sha256": "d1cd16c5e80bf731e041f177ca2ba4023d5a9c37585b99cf246fd4d5ecf07830"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/packages/process/tsconfig.json",
+      "status": "modified",
+      "bytes": 329,
+      "sha256": "17af2fef68f65765a64ebf9454ef3613e7adb8549fa3c676f80f311f2abf6c5c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+      "status": "added",
+      "bytes": 7227,
+      "sha256": "51e7d34c81364fe120e7391e7d9ade4a86ef6071d6e0e6a86bfbda9382629ddd"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "added",
+      "bytes": 1668,
+      "sha256": "a029983775d0c53d0937188a546000c9af34cd6f32cfea602d849c1174b0d35c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.mjs",
+      "status": "modified",
+      "bytes": 13941,
+      "sha256": "f8055cbdd8c04742bfa2d79ddf22911e1e17d439f150a00ca62932f8f98cbbc8"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.test.mjs",
+      "status": "modified",
+      "bytes": 13826,
+      "sha256": "85d950cd6dcba964cc065ffba6592efaf7465caddce3f25ed650a43f01713a70"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/keyfree-signing-evidence.test.mjs",
+      "status": "modified",
+      "bytes": 26998,
+      "sha256": "2925cca92b57cbe4c83aba334a804833d6c8467bda25305a5260e3b3f88ab2d3"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.mjs",
+      "status": "modified",
+      "bytes": 4443,
+      "sha256": "a269f1f2b0bc4fd86242a2d3dedaab512b3ef42d2f2fe84faf2e69cb6adcaf46"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.test.mjs",
+      "status": "modified",
+      "bytes": 19614,
+      "sha256": "89f2f4b54f717198d7b3b9031ed0be67a200c2a5c7e417dc7905e50037bde12e"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.mjs",
+      "status": "modified",
+      "bytes": 18083,
+      "sha256": "4c1287128035ba8fdc6c16991f6eefc44ead73011018544f7e5da22a57500bac"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.test.mjs",
+      "status": "modified",
+      "bytes": 21929,
+      "sha256": "29dbd1a0bc820d4d84d65fabee86c72743ef2fce8cd9911602f92b414a765b45"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/verify-manual-release-scope.mjs",
+      "status": "modified",
+      "bytes": 2747,
+      "sha256": "8d2d81ef5eb214db7eb415223f7afe9f6d7b11eb14e9ece03cb527bc2c0b7f26"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/fixtures/update-release/release-identity-v1.json",
+      "status": "modified",
+      "bytes": 3515,
+      "sha256": "e20cfe09f3c185e988aad048ec0d4ecbb7b19998bd999e84264be1f48b1e8e90"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/integration/mcp-development-flow.test.ts",
+      "status": "modified",
+      "bytes": 10519,
+      "sha256": "62230127a7d13b6927e76dc5d21d833deb057f33a5d86fc9f1ee1a8912791f88"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/desktop-packaging.test.ts",
+      "status": "modified",
+      "bytes": 25518,
+      "sha256": "c2e552c6106070e5e1115498ec63a4bed677455f32021d59595c653d97c7b428"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/tunnel-stdio-layout.test.ts",
+      "status": "modified",
+      "bytes": 3071,
+      "sha256": "de8dd2393d79e99204bd278b78a51d9df86408c9bbd724a61127020f9d21cc51"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts",
+      "status": "modified",
+      "bytes": 16650,
+      "sha256": "c8d8c73f4093da04701eb4afa3ba8153cfe434c7c21c0154abf4eb71f37dbf65"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/auto-update-acceptance.test.ts",
+      "status": "modified",
+      "bytes": 14401,
+      "sha256": "be14f10bd7d798ca427b967accfca54546786ef73363bfab7d50924660b3068d"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/public-repo-hygiene.test.ts",
+      "status": "modified",
+      "bytes": 11837,
+      "sha256": "0594849dc414aaa1b71f5aaa9da43079ff766be6c399a88c6116395238db2cba"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/release/release-notes.test.ts",
+      "status": "modified",
+      "bytes": 10363,
+      "sha256": "885352d8bdb913098332a94c1b8dbc9ec9ef917922711ca2153e56b18f8b9eae"
+    }
+  ],
+  "stabilizationEvidence": {
+    "report": {
+      "path": "qualification/AION_V02_STABILIZATION_REPORT_REDACTED_FOR_COMMIT.md",
+      "bytes": 9950,
+      "sha256": "2d32c39603aeed249fb997bf27407c72df35ac6175b4971bb9a96cf036b881d3"
+    },
+    "candidateTestResults": {
+      "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+      "bytes": 18533,
+      "sha256": "0b0dddde5042e83cbf597f27f75f3ab7a317c77b8ef2c99ab142e36dfcd62163"
+    },
+    "finalTestResults": {
+      "path": "qualification/AION_V02_STABILIZATION_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+      "bytes": 15722,
+      "sha256": "9bfd5200a69fbdb33d63b109fe983df845e3d12ea6a66f8e8a00b5978889c198"
+    },
+    "failureMatrix": {
+      "path": "qualification/AION_V02_STABILIZATION_FAILURE_MATRIX.json",
+      "bytes": 12102,
+      "sha256": "611b5ec1c2fc133118f181a08f90978a91788a045efd6c92469a9cbaf78ed048"
+    },
+    "lintEvidence": {
+      "path": "qualification/AION_V02_LINT_STABILIZATION.json",
+      "bytes": 1610,
+      "sha256": "5f46bfd4fdfba84b88660e26a0b751049f036183f8199db1bccbece913adcbb0"
+    },
+    "lintReviewPatch": {
+      "path": "qualification/AION_V02_LINT_STABILIZATION.patch",
+      "bytes": 1466,
+      "sha256": "ca015782129e4bc02db8e94527af49d52d1c2de98474738ee130893263e89d02"
+    },
+    "artifactInventory": {
+      "path": "qualification/AION_V02_ARTIFACT_INVENTORY.json",
+      "bytes": 2462,
+      "sha256": "0894f30b135f94295c61fd4ed07f5913baf65be4149e6d36a2a43368748e18ef"
+    },
+    "ciApprovalPlan": {
+      "path": "qualification/AION_V02_CANDIDATE_COMMIT_PLAN.md",
+      "bytes": 3906,
+      "sha256": "2c3e5c1c227fba2a5511797e5226d0e32bd6844849ddb13d1d1fed9555ea25df"
+    },
+    "evidenceInventory": {
+      "path": "qualification/AION_V02_CANDIDATE_EVIDENCE_INVENTORY.json",
+      "bytes": 9056,
+      "sha256": "5efa5a4b99836eaec2da13ae2abb6c6de5892011323a601ab5853ea3916ecb61"
+    },
+    "githubWorkflowReview": {
+      "path": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_REVIEW.json",
+      "bytes": 5274,
+      "sha256": "9096541656098b2df5b99b1f24adb3c4d1cfaaeba11ec6a31c88074bbad23b49"
+    }
+  },
+  "sourceOverlayPatchPath": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY.patch",
+  "sourceOverlayPatchSha256": "157800bbbf79564bb04f0cb3b3813487b06b4e87c367389e64f9f6e69bad68bd",
+  "sourceOverlayPatchBytes": 421936,
+  "commitSafeEvidenceRevision": {
+    "basedOnFrozenManifestDocumentSha256": "c8db66affad83f1f7b473f78295afd7979a253e45dc2867c5241fa4970262807",
+    "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+    "priorWorkflowSha256": "6d90debf293d5eb48462ac2bbece9852a9b73c247a1eb9ed9faabdfe9e8931d2",
+    "currentWorkflowSha256": "600cde16443d08010f97237a51807c83a8c976c779b9c2fcd746dc25d0166974",
+    "currentCompleteReviewPatchSha256": "b319b5bd0e612acc05110fdfb177940e1afc55a4dce7004af536a985da346215",
+    "localIdentityRedacted": true,
+    "note": "This evidence manifest retains the exact 86 Source path inventory and points to redacted review copies. The original expected manifest remains frozen separately.",
+    "stagedPathCount": 114
+  },
+  "stagedPaths": [
+    ".github/workflows/aion-v02-candidate-qualification.yml",
+    "qualification/AION_V02_ARTIFACT_INVENTORY.json",
+    "qualification/AION_V02_CANDIDATE_COMMIT_MANIFEST.json",
+    "qualification/AION_V02_CANDIDATE_COMMIT_PLAN.md",
+    "qualification/AION_V02_CANDIDATE_EVIDENCE_INVENTORY.json",
+    "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST.json",
+    "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST_FROZEN_REVIEW.json",
+    "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST_PRE_BLOCKER_RESOLUTION.json",
+    "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY.patch",
+    "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY_FROZEN_REVIEW.patch",
+    "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY_PRE_BLOCKER_RESOLUTION.patch",
+    "qualification/AION_V02_CANDIDATE_TEST_RESULTS_FROZEN_REVIEW_REDACTED_FOR_COMMIT.json",
+    "qualification/AION_V02_CANDIDATE_TEST_RESULTS_PRE_BLOCKER_RESOLUTION.json",
+    "qualification/AION_V02_CANDIDATE_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+    "qualification/AION_V02_CI_APPROVAL_PLAN_FROZEN_REVIEW.md",
+    "qualification/AION_V02_FROZEN_86_REVIEW_SNAPSHOT.json",
+    "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_COMPLETE_REVIEW.patch",
+    "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_REVIEW.json",
+    "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_ROOT_WORKFLOW.patch",
+    "qualification/AION_V02_LINT_BASELINE_MATRIX.json",
+    "qualification/AION_V02_LINT_STABILIZATION.json",
+    "qualification/AION_V02_LINT_STABILIZATION.patch",
+    "qualification/AION_V02_RELEASE_FAILURE_MATRIX.json",
+    "qualification/AION_V02_ROOT_WORKFLOW_FROZEN_86.yml",
+    "qualification/AION_V02_STABILIZATION_COMPLETE_REVIEW.patch",
+    "qualification/AION_V02_STABILIZATION_FAILURE_MATRIX.json",
+    "qualification/AION_V02_STABILIZATION_REPORT_REDACTED_FOR_COMMIT.md",
+    "qualification/AION_V02_STABILIZATION_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+    "versions/0.1.1-dev/source/.github/workflows/aion-v02-candidate-qualification.yml",
+    "versions/0.1.1-dev/source/.github/workflows/ci.yml",
+    "versions/0.1.1-dev/source/README.md",
+    "versions/0.1.1-dev/source/RELEASE_NOTES.md",
+    "versions/0.1.1-dev/source/apps/desktop/package.json",
+    "versions/0.1.1-dev/source/apps/desktop/scripts/prepare-tunnel-client.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/scripts/windows-update-layout.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/desktop-services.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/main.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/native-i18n.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-capability-contract.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/native-update-client.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/tray.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/update-authority-contract.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/preload/index.ts",
+    "versions/0.1.1-dev/source/apps/desktop/src/renderer/App.tsx",
+    "versions/0.1.1-dev/source/apps/desktop/src/renderer/features/shell/AppShell.tsx",
+    "versions/0.1.1-dev/source/apps/desktop/src/renderer/i18n/messages.ts",
+    "versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/tests/native-update-bridge.node.test.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/tests/native-update-runtime.test.ts",
+    "versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/tests/tray.test.ts",
+    "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.node.test.mjs",
+    "versions/0.1.1-dev/source/apps/desktop/tests/update-authority-contract.test.ts",
+    "versions/0.1.1-dev/source/apps/desktop/tests/update-version-ui.test.ts",
+    "versions/0.1.1-dev/source/config/release-scope.json",
+    "versions/0.1.1-dev/source/config/update-release-authorization-v3.schema.json",
+    "versions/0.1.1-dev/source/docs/development/PACKAGING_WINDOWS.md",
+    "versions/0.1.1-dev/source/eslint.config.mjs",
+    "versions/0.1.1-dev/source/native/update-worker/AionReleaseAuthorizationV3.cs",
+    "versions/0.1.1-dev/source/native/update-worker/AionUpdateAuthorityContract.cs",
+    "versions/0.1.1-dev/source/native/update-worker/AionV3HealthEvidenceContract.cs",
+    "versions/0.1.1-dev/source/native/update-worker/AionV3ServiceAdmission.cs",
+    "versions/0.1.1-dev/source/native/update-worker/EnrollmentPreflight.cs",
+    "versions/0.1.1-dev/source/native/update-worker/Journal.cs",
+    "versions/0.1.1-dev/source/native/update-worker/README.md",
+    "versions/0.1.1-dev/source/native/update-worker/ReleaseSchema.cs",
+    "versions/0.1.1-dev/source/native/update-worker/ReleaseTrustPolicy.cs",
+    "versions/0.1.1-dev/source/native/update-worker/WindowsUpdateWorker.csproj",
+    "versions/0.1.1-dev/source/native/update-worker/tests/AionReleaseAuthorizationV3Tests.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/AionUpdateAuthorityContractTests.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/AionV3ServiceAdmissionTests.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/Program.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseBuildEvidenceTests.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/ReleaseMetadataTests.cs",
+    "versions/0.1.1-dev/source/native/update-worker/tests/WindowsUpdateWorker.Tests.csproj",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/EnrollmentAttestationPreflight.cs",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsContainmentHelper.csproj",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/WindowsServiceUpdateRuntime.cs",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/tests/ContainmentNativeTests.csproj",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/tests/EnrollmentAttestationTests.cs",
+    "versions/0.1.1-dev/source/native/windows-containment-helper/tests/NativeUpdateTransactionTests.cs",
+    "versions/0.1.1-dev/source/package.json",
+    "versions/0.1.1-dev/source/packages/capabilities/src/containment-integrity.generated.ts",
+    "versions/0.1.1-dev/source/packages/ipc-contracts/src/index.ts",
+    "versions/0.1.1-dev/source/packages/mcp-server/src/tools/session-tools.test.ts",
+    "versions/0.1.1-dev/source/packages/process/package.json",
+    "versions/0.1.1-dev/source/packages/process/src/index.ts",
+    "versions/0.1.1-dev/source/packages/process/src/windows-native-authority.ts",
+    "versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts",
+    "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.node.test.mjs",
+    "versions/0.1.1-dev/source/packages/process/src/windows-update-service-adapter.ts",
+    "versions/0.1.1-dev/source/packages/process/src/windows-update-service-contract.ts",
+    "versions/0.1.1-dev/source/packages/process/tsconfig.json",
+    "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/build-signing-candidate.test.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/keyfree-signing-evidence.test.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/release-authorization-v2.test.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.mjs",
+    "versions/0.1.1-dev/source/scripts/update-trust/release-envelope.test.mjs",
+    "versions/0.1.1-dev/source/scripts/verify-manual-release-scope.mjs",
+    "versions/0.1.1-dev/source/tests/fixtures/update-release/release-identity-v1.json",
+    "versions/0.1.1-dev/source/tests/integration/mcp-development-flow.test.ts",
+    "versions/0.1.1-dev/source/tests/packaging/desktop-packaging.test.ts",
+    "versions/0.1.1-dev/source/tests/packaging/tunnel-stdio-layout.test.ts",
+    "versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts",
+    "versions/0.1.1-dev/source/tests/release/auto-update-acceptance.test.ts",
+    "versions/0.1.1-dev/source/tests/release/public-repo-hygiene.test.ts",
+    "versions/0.1.1-dev/source/tests/release/release-notes.test.ts"
+  ],
+  "stagedPathCount": 114,
+  "excludedEvidencePaths": [
+    {
+      "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS.json",
+      "reason": "Contains local absolute temporary-fixture paths. Use its redacted commit copy."
+    },
+    {
+      "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_FROZEN_REVIEW.json",
+      "reason": "Frozen local evidence contains local absolute temporary-fixture paths. Preserve original locally and stage its redacted copy."
+    },
+    {
+      "path": "qualification/AION_V02_STABILIZATION_REPORT.md",
+      "reason": "Contains a local Windows account identifier. Use its redacted commit copy."
+    },
+    {
+      "path": "qualification/AION_V02_STABILIZATION_TEST_RESULTS.json",
+      "reason": "Contains a local Windows account identifier. Use its redacted commit copy."
+    },
+    {
+      "path": "qualification/AION_V02_STABILIZATION_SOURCE_OVERLAY.patch",
+      "reason": "Byte-identical duplicate of AION_V02_CANDIDATE_SOURCE_OVERLAY.patch."
+    },
+    {
+      "path": "versions/0.1.1-dev/source/**/node_modules/**",
+      "reason": "Ignored dependency install output."
+    },
+    {
+      "path": "versions/0.1.1-dev/source/**/dist/**",
+      "reason": "Ignored generated build output."
+    },
+    {
+      "path": "versions/0.1.1-dev/source/native/**/bin/** and **/obj/**",
+      "reason": "Ignored native build outputs."
+    },
+    {
+      "path": "Temporary fixture directories outside the worktree",
+      "reason": "Retained locally because open handles could not be verified."
+    },
+    {
+      "path": "qualification/AION_V02_CI_APPROVAL_PLAN.md",
+      "bytes": 13902,
+      "sha256": "4b279b16d1658fe782b350bfff8dc98e6af065dbed8097ce8ba33da88d5dec91",
+      "reason": "Superseded by AION_V02_CANDIDATE_COMMIT_PLAN.md after the workflow-only review revision. Preserved locally as prior 86-path checkpoint evidence."
+    }
+  ],
+  "qualificationEvidenceInventory": {
+    "path": "qualification/AION_V02_CANDIDATE_EVIDENCE_INVENTORY.json",
+    "bytes": 9056,
+    "sha256": "5efa5a4b99836eaec2da13ae2abb6c6de5892011323a601ab5853ea3916ecb61"
+  }
+}

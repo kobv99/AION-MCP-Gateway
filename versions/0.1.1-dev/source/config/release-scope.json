@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "5.9.7",
+  "version": "0.1.1-dev",
   "installationMode": "in-app",
   "automaticUpdaterEnabled": false,
   "targets": [

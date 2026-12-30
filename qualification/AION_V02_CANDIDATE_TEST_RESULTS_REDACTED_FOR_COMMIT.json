@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T09:16:55.000Z",
+  "candidate": {
+    "repository": "https://github.com/kobv99/AION-MCP-Gateway",
+    "worktree": "D:/Dev/AION-MCP-Gateway/.git-update-worktree/.candidate-native-transaction",
+    "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "candidateCommit": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "state": "DIRTY_UNCOMMITTED",
+    "sourceManifestPath": "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST.json",
+    "sourceManifestSha256": "99e41a92d95f1fe81fcb453d3adf3bbc4f985903828102677e8da3eb96f69792",
+    "sourceOverlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4",
+    "sourceOverlayAlgorithm": "SHA-256 over UTF-8 records ordered by ordinal path string, each path<TAB>fileSha256, LF-delimited with one trailing LF",
+    "reviewPatchPath": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY.patch",
+    "reviewPatchSha256": "76006d26bf5a4642ebc531b0403083e497edbf7cee52c76398a1da5a6533f88c",
+    "lockfilePath": "versions/0.1.1-dev/source/pnpm-lock.yaml",
+    "lockfileSha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "sourcePathCount": 71,
+    "added": 23,
+    "modified": 48,
+    "deleted": 0,
+    "totalReviewPaths": 72,
+    "historicalSnapshotPreserved": true
+  },
+  "environment": {
+    "os": "Windows 11 Pro 10.0.26100",
+    "node": "24.19.0",
+    "pnpm": "10.15.0 via Corepack",
+    "dotnetSdk": "8.0.427",
+    "localMachinePowerShellExecutionPolicy": "RemoteSigned",
+    "cosignAvailable": false,
+    "actionlintAvailable": false,
+    "installedAionChanged": false,
+    "windowsRestarted": false
+  },
+  "actualResults": [
+    {
+      "name": "TypeScript workspace check",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 run typecheck",
+      "expected": "TypeScript project references compile",
+      "actual": "tsc --build succeeded",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Full workspace build",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 run build",
+      "expected": "All workspace build scripts succeed",
+      "actual": "18 workspace components built. The final serialized rerun passed after an earlier parallel build attempt hit EBUSY while copying a native pin file.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Focused Node transaction and release regressions",
+      "status": "PASS",
+      "command": "node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "expected": "Focused package handoff, V3 admission, service adapter and unsigned payload checks pass",
+      "actual": "49 passed, 0 failed, 0 skipped",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Focused release identity and V1/V2 contract regressions",
+      "status": "PASS",
+      "command": "node --test scripts/update-trust/release-envelope.test.mjs scripts/update-trust/release-identity.test.mjs scripts/update-trust/release-authorization-v2.test.mjs scripts/update-trust/build-signing-candidate.test.mjs scripts/update-trust/keyfree-signing-evidence.test.mjs",
+      "expected": "Existing identity and signature contract tests pass",
+      "actual": "104 passed, 0 failed, 0 skipped",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Full release metadata and trust suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run test:update-release-metadata",
+      "expected": "215 tests pass under the existing V1/V2 contracts and trust policy",
+      "actual": "213 passed, 2 failed before mock network functions ran. Both failures were blocked because PowerShell rejected a test-generated script under LocalMachine RemoteSigned. Counters were attempts=0 and apiAttempts=0. Failure matrix records 56 PASS and 2 BLOCKED_ENVIRONMENT among the original 58 candidate failures.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4",
+      "evidencePath": "qualification/AION_V02_RELEASE_FAILURE_MATRIX.json"
+    },
+    {
+      "name": "Full workspace lint",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run lint",
+      "expected": "No lint diagnostics",
+      "actual": "294 errors, 0 warnings. Exact base revision also produced 294 errors with identical normalized file, line, column and message diagnostics. Candidate-only diagnostics: 0.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4",
+      "evidencePath": "qualification/AION_V02_LINT_BASELINE_MATRIX.json"
+    },
+    {
+      "name": "Non-privileged process component suite",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 --filter @aion/process exec vitest run --fileParallelism=false --exclude '**/*.node.test.mjs' --exclude 'src/windows-native-authority.test.ts' --exclude 'src/windows-contained-launch.test.ts' --exclude 'src/windows-contained-process.test.ts'",
+      "expected": "Reviewed non-privileged process components pass without invoking Windows Service tests",
+      "actual": "135 passed, 3 skipped, 0 failed across 12 files. Actual Windows Service tests were excluded.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Desktop synthetic integration subset",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 exec vitest run --fileParallelism=false tests/integration/mcp-development-flow.test.ts tests/integration/codex-review-flow.test.ts",
+      "expected": "Both local fixture integrations pass",
+      "actual": "1 passed, 1 failed. codex-review-flow passed. mcp-development-flow failed its session-handoff tracker fixture assertion. No production service was called by this selected subset.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Desktop acceptance suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run test:acceptance",
+      "expected": "40 acceptance tests pass in isolated fixtures",
+      "actual": "35 passed, 5 failed. Failures include stale tool-catalog expectation, missing candidate tunnel lock helper path, a related PowerShell publisher JSON failure, and one real local Installed Service package mismatch that prevented writer registration. The Installed Service was not changed.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Packaging regression suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run test:packaging",
+      "expected": "Packaging contract tests pass",
+      "actual": "99 passed, 6 failed, 2 skipped of 107. The OCR project path assertion is fixed. Remaining failures are stale Desktop metadata/config expectations, tunnel stdio launcher identity expectations and Windows layout file ordering.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Release gate suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run test:release-gate",
+      "expected": "71 release-gate tests pass",
+      "actual": "61 passed, 10 failed of 71. Existing public release, workflow and release-note expectations remain stale.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Version contract suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 run test:version",
+      "expected": "Version contract tests pass",
+      "actual": "3 passed, 2 failed, 18 skipped of 23. README and current-public-release assertions are stale.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Native Worker contract tests",
+      "status": "PASS",
+      "command": "dotnet build native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-restore --disable-build-servers -p:UseSharedCompilation=false; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-authority-contract-tests; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-release-authorization-v3-tests; dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-v3-service-admission-tests",
+      "expected": "Isolated worker contract build and tests pass without service/install effects",
+      "actual": "Build passed with 0 warnings and 0 errors. Contract assertions passed 11 + 16 + 28 = 55. No service or installer was invoked.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Windows OCR component publish",
+      "status": "PASS",
+      "command": "dotnet publish native/windows-ocr/aion-windows-ocr.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=true -o native/windows-ocr/bin --no-restore",
+      "expected": "Tracked OCR source project publishes for Windows x64",
+      "actual": "Publish succeeded. Ignored local output is 145243692 bytes with SHA-256 ed7bf098c9b065280bebba72c1c4e02ff65ef684b4c63f6cfbc1289f502821a7. This is a Candidate build output, not a signed or packaged release artifact.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Windows OCR un-packaged runtime probe",
+      "status": "BLOCKED",
+      "command": "native/windows-ocr/bin/aion-windows-ocr.exe with JSON input {\"op\":\"probe\"}",
+      "expected": "Packaged runtime identity is needed before OCR can report ready",
+      "actual": "Exit code 0; available=false, ready=false, package_identity=false, reason=package_identity_required. This verifies fail-closed output only, not OCR operational functionality.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Candidate containment helper and update worker builds",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 run build",
+      "expected": "Candidate native build components compile and pin generated identities",
+      "actual": "Containment helper SHA-256 3a807f6850f9978b53a152196027fbf30dbd98a0d2bfa63ac228544315a74baa; pin SHA-256 dcb0dd17c8901d66ef5b72b7ff1a5de072607d65a37934aebf7bb4d818161d6e; runtime SHA-256 aa2627eb3fec73036d7a4cb60a17448aad33651d4ba60e4368f0ec96e4dea187. Worker SHA-256 b9ad797e60707d7f34290407c9b460606ef5de5844d55dd90f15b9cdc7261480. Worker build id aion-update-worker-bootstrap-v1, protocol 1, installationEffects=false.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Targeted ESLint for changed release/provider files",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 exec eslint apps/desktop/src/main/aion-transactional-release-provider.ts apps/desktop/tests/aion-transactional-release-provider.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs",
+      "expected": "Targeted release provider files have no lint errors",
+      "actual": "No errors",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Native Installer and transactional ZIP packaging",
+      "status": "BLOCKED",
+      "command": "corepack pnpm@10.15.0 run package:windows",
+      "expected": "NSIS bootstrap, portable artifact, transactional ZIP, release evidence and digests are produced in Candidate-only output",
+      "actual": "Not run. cosign is absent on this host. Packaging verifies pinned tunnel-client provenance before executing that bundled runtime. No dependency was installed and no unverified package command was run. apps/desktop/dist/installers is absent, so no NSIS, transactional ZIP, unsigned V3 payload or package inventory was produced.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Actual Windows Service IPC and operational rollback",
+      "status": "BLOCKED",
+      "command": "Not run against Installed AION",
+      "expected": "Requires an isolated disposable Windows service/slot environment",
+      "actual": "No disposable environment was available. A local acceptance test encountered SERVICE_ENDPOINT_PACKAGE_MISMATCH from the installed service; no service or runtime changes were made.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Candidate CI workflow static validation",
+      "status": "PASS",
+      "command": "PyYAML BaseLoader parse and a local full-SHA action-reference scan",
+      "expected": "Workflow syntax parses and all third-party Actions are immutable full-SHA refs",
+      "actual": "Workflow YAML parsed. Seven action references are 40-character commit SHAs. permissions are contents:read. No secrets reference, id-token permission, release step, push, dispatch or signing operation was run. actionlint is unavailable.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    },
+    {
+      "name": "Non-signing GitHub Actions run",
+      "status": "NOT_RUN",
+      "command": "Not dispatched",
+      "expected": "Run only after separate Owner approval to commit and push the exact reviewed snapshot",
+      "actual": "No commit, push, workflow dispatch, signing or publication was performed.",
+      "overlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4"
+    }
+  ],
+  "releaseFailureMatrix": {
+    "path": "qualification/AION_V02_RELEASE_FAILURE_MATRIX.json",
+    "rows": 58,
+    "finalPass": 56,
+    "finalBlockedEnvironment": 2,
+    "trustRootChanged": false,
+    "signatureVerificationReduced": false,
+    "legacyV1V2SchemaChanged": false
+  },
+  "lintBaseline": {
+    "path": "qualification/AION_V02_LINT_BASELINE_MATRIX.json",
+    "candidateErrors": 294,
+    "exactBaseErrors": 294,
+    "candidateOnlyDiagnostics": 0,
+    "stableReleaseLintGate": "CLOSED"
+  },
+  "packagingArtifacts": {
+    "ocrExe": {
+      "path": "versions/0.1.1-dev/source/native/windows-ocr/bin/aion-windows-ocr.exe",
+      "status": "LOCAL_IGNORED_CANDIDATE_BUILD_OUTPUT",
+      "bytes": 145243692,
+      "sha256": "ed7bf098c9b065280bebba72c1c4e02ff65ef684b4c63f6cfbc1289f502821a7"
+    },
+    "installerDirectory": {
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers",
+      "status": "ABSENT"
+    },
+    "nsisBootstrap": "NOT_GENERATED",
+    "transactionalZip": "NOT_GENERATED",
+    "unsignedV3ReceiptPayload": "NOT_GENERATED",
+    "artifactSha256Inventory": "NOT_GENERATED",
+    "provenanceRecord": "NOT_GENERATED"
+  },
+  "gates": {
+    "desktopCoordinatorIntegrated": false,
+    "productionExecutionGateEnabled": false,
+    "productionTrustRootChanged": false,
+    "installedRuntimeChanged": false,
+    "fullBypassChanged": false,
+    "candidateQualified": false,
+    "verdict": "NOT_READY"
+  },
+  "limitations": [
+    "The 12 additional modified source paths relative to the prior 59-path manifest are release metadata/trust remediation and the stale OCR project-path test correction. They are source changes, not ignored build output.",
+    "The Windows OCR project exists at native/windows-ocr/aion-windows-ocr.csproj. The blocker was an incorrect packaging-test path, not missing source. Publish succeeds, but package-bound OCR runtime behavior was not operationally qualified.",
+    "The candidate source event path is wired behind false production gates. Synthetic event and package handoff evidence does not show a live production update.",
+    "Historical manifest, overlay and test-result bytes are preserved in the PRE_BLOCKER_RESOLUTION evidence files. The earlier unreproducible historical overlay digest remains marked UNVERIFIED."
+  ],
+  "provenance": {
+    "buildKind": "LOCAL_OVERLAY_BUILD",
+    "sourceBaseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "sourceOverlaySha256": "e546cd5c8934d46358ef464c2e92fe207ed83bc721fb5a3cc1ba83e811575dc4",
+    "exactCommitArtifactClaim": false,
+    "candidateCommitCreated": false
+  },
+  "testFixtureCleanup": {
+    "status": "RETAINED_BY_TEST_SAFETY_GUARD",
+    "reason": "Desktop Acceptance tests emitted retained fixture warnings after teardown could not verify termination. These folders were created by this test run and were left intact rather than deleted while process ownership was uncertain.",
+    "paths": [
+      "<local temporary fixture path redacted>",
+      "<local temporary fixture path redacted>",
+      "<local temporary fixture path redacted>"
+    ]
+  },
+  "latestStabilizationEvidence": {
+    "generatedAt": "2026-12-30T09:16:55.000Z",
+    "verdict": "NOT_READY",
+    "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+    "completeReviewPatchPath": "qualification/AION_V02_STABILIZATION_COMPLETE_REVIEW.patch",
+    "completeReviewPatchSha256": "ab49416bd27cbd0f006287e10010b31bbeb296813b490c7b1fde86dccaf6d80f",
+    "testResultsPath": "qualification/AION_V02_STABILIZATION_TEST_RESULTS.json",
+    "testResultsSha256": "cabd4605b33c91b8cb9f25b9cc3452d74b8a4466aa3713bc6db4b09ffe461e52",
+    "failureMatrixPath": "qualification/AION_V02_STABILIZATION_FAILURE_MATRIX.json",
+    "failureMatrixSha256": "611b5ec1c2fc133118f181a08f90978a91788a045efd6c92469a9cbaf78ed048",
+    "lintEvidencePath": "qualification/AION_V02_LINT_STABILIZATION.json",
+    "lintEvidenceSha256": "5f46bfd4fdfba84b88660e26a0b751049f036183f8199db1bccbece913adcbb0",
+    "reportPath": "qualification/AION_V02_STABILIZATION_REPORT.md",
+    "reportSha256": "5f9decb692a06413a7cdbebe0959a49a394767c4263f3153d9af58ece47a5bcf",
+    "historicalFrozenReviewPreserved": true,
+    "productionExecutionGateEnabled": false,
+    "installedRuntimeChanged": false
+  }
+}

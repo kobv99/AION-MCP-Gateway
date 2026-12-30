@@ -339,7 +339,7 @@ describe('session tools', () => {
     expect(value.changed_files).toContain('packages/mcp-server/src/run-budget.ts');
     expect(value.background_tasks).toEqual([expect.objectContaining({ task_id: 'durable-123', state: 'completed', exit_code: 0, stdout_tail: expect.stringContaining('RESULT-42') })]);
     expect(value.background_tasks).toEqual([expect.objectContaining({ stdout_tail: expect.stringContaining('task output truncated') })]);
-    expect(value.prompt).toEqual(expect.stringContaining('Recovery state from lnwjud durable task state'));
+    expect(value.prompt).toEqual(expect.stringContaining('Recovery state from AION durable task state'));
     expect(value.recovery_state).toBe(value.prompt);
     expect(value.recovery_format).toBe('task_state');
     expect(value.persistent_instructions).toBe(false);

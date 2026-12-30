@@ -44,8 +44,8 @@ async function fixture(root) {
   const bundles = { artifactBundle: Buffer.from('test-only-artifact-bundle'), provenanceBundle: Buffer.from('test-only-provenance-bundle') };
   const compatibility = { migrationContractSha256: '1'.repeat(64), serviceContractSha256: '2'.repeat(64), workerContractSha256: '3'.repeat(64) };
   const release = {
-    product: 'aion-mcp-gateway', channel: 'stable', platform: 'win32', architecture: 'x64',
-    releaseId: 'lnwjud-5.9.1-500', releaseSequence: '500', compatibility,
+    product: 'lnwjud', channel: 'stable', platform: 'win32', architecture: 'x64',
+    releaseId: 'AION-MCP-Gateway-5.9.1-500', releaseSequence: '500', compatibility,
     distribution: 'windows-nsis', version: '5.9.1',
     source: { repository: repo, workflow: '.github/workflows/ci.yml', ref: 'refs/heads/main',
       commit, runId: '500', runAttempt: '1' },
@@ -54,7 +54,7 @@ async function fixture(root) {
       artifactAttestationSha256: hash(bundles.artifactBundle), provenanceAttestationSha256: hash(bundles.provenanceBundle) },
   };
   const provenance = Buffer.from(JSON.stringify({
-    schemaVersion: 1, product: 'aion-mcp-gateway', version: '5.9.1', platform: 'win32', arch: 'x64',
+    schemaVersion: 1, product: 'lnwjud', version: '5.9.1', platform: 'win32', arch: 'x64',
     recoveryCompatibility: compatibility,
     source: { repository: repo, commit, dirty: false },
     build: { environment: 'github-actions', signingCredentialConfigured: false, runId: '500', runAttempt: '1', ref: 'refs/heads/main' },

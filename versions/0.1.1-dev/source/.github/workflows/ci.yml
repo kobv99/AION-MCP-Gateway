@@ -126,7 +126,7 @@ jobs:
         shell: bash
         # The desktop suite runs in isolated shards below. Keep the remaining
         # workspace packages on pnpm's normal bounded recursive pool.
-        run: pnpm -r --workspace-concurrency=2 --filter '!@lnwjud/desktop' --if-present test
+        run: pnpm -r --workspace-concurrency=2 --filter '!@aion/desktop' --if-present test
 
       - name: Test macOS native host protocol
         timeout-minutes: 10
@@ -217,11 +217,11 @@ jobs:
 
       - name: Build workspace packages used by desktop acceptance tests
         shell: bash
-        run: pnpm --filter '@lnwjud/cli...' build
+        run: pnpm --filter '@aion/cli...' build
 
       - name: Run isolated desktop test shard
         shell: bash
-        run: pnpm --filter @lnwjud/desktop exec vitest run --config vitest.config.ts --passWithNoTests --shard=${{ matrix.shard_index }}/${{ matrix.shard_total }}
+        run: pnpm --filter @aion/desktop exec vitest run --config vitest.config.ts --passWithNoTests --shard=${{ matrix.shard_index }}/${{ matrix.shard_total }}
 
   native-package-verification:
     name: Native Package Verification (${{ matrix.name }})
@@ -540,7 +540,7 @@ jobs:
 
       - name: Build packaged-smoke workspace dependencies
         shell: bash
-        run: pnpm --filter @lnwjud/storage... --if-present build
+        run: pnpm --filter @aion/storage... --if-present build
 
       - name: Record exact v4.62.1 macOS signing-policy regression
         if: matrix.arch == 'arm64'
@@ -889,8 +889,8 @@ jobs:
       - name: Verify packaged Windows legacy-profile startup
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
-          LNWJUD_PACKAGED_EXECUTABLE: ${{ github.workspace }}/apps/desktop/dist/installers/win-unpacked/lnwjud.exe
-        run: pnpm --filter @lnwjud/desktop exec playwright test --config playwright.config.ts --grep "Windows upgrade opens"
+          AION_PACKAGED_EXECUTABLE: ${{ github.workspace }}/apps/desktop/dist/installers/win-unpacked/aion-mcp-gateway.exe
+        run: pnpm --filter @aion/desktop exec playwright test --config playwright.config.ts --grep "Windows upgrade opens"
 
       - name: Upload Windows E2E diagnostics
         if: failure()

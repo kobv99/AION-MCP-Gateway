@@ -134,9 +134,9 @@ internal static class EnrollmentAttestationTests
                 var actual = commands[i].GetProperty("args").EnumerateArray().Select(x => x.GetString()).ToArray();
                 var subject = i == 1 ? fixture.Release.Artifact : fixture.Release.Provenance;
                 var authority = fixture.Policy.Sources[0];
-                var expected = new[] { "attestation", "verify", Path.Combine(fixture.DirectoryPath, subject.Name), "--repo", "engasnm111/lnwjud",
+                var expected = new[] { "attestation", "verify", Path.Combine(fixture.DirectoryPath, subject.Name), "--repo", "kobv99/AION-MCP-Gateway",
                     "--bundle", Path.Combine(fixture.DirectoryPath, i == 1 ? "artifact.bundle.json" : "provenance.bundle.json"), "--cert-oidc-issuer", authority.Issuer,
-                    "--signer-workflow", "engasnm111/lnwjud/.github/workflows/trusted.yml", "--signer-digest", authority.BuilderDigest,
+                    "--signer-workflow", "kobv99/AION-MCP-Gateway/.github/workflows/trusted.yml", "--signer-digest", authority.BuilderDigest,
                     "--source-digest", new string('a', 40), "--source-ref", "refs/heads/main", "--deny-self-hosted-runners", "--predicate-type", "https://slsa.dev/provenance/v1", "--format", "json" };
                 Check(actual.SequenceEqual(expected), "exact verify argv " + i);
             }

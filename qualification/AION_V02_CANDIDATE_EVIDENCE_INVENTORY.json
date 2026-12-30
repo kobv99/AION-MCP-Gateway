@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T10:08:58.218Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "rootWorkflowSha256": "600cde16443d08010f97237a51807c83a8c976c779b9c2fcd746dc25d0166974",
+  "stagePathCount": 114,
+  "qualificationEvidence": {
+    "stagedFiles": [
+      {
+        "path": "qualification/AION_V02_ARTIFACT_INVENTORY.json",
+        "bytes": 2462,
+        "sha256": "0894f30b135f94295c61fd4ed07f5913baf65be4149e6d36a2a43368748e18ef",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_COMMIT_PLAN.md",
+        "bytes": 3906,
+        "sha256": "2c3e5c1c227fba2a5511797e5226d0e32bd6844849ddb13d1d1fed9555ea25df",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST.json",
+        "bytes": 45882,
+        "sha256": "c8db66affad83f1f7b473f78295afd7979a253e45dc2867c5241fa4970262807",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST_FROZEN_REVIEW.json",
+        "bytes": 36820,
+        "sha256": "99e41a92d95f1fe81fcb453d3adf3bbc4f985903828102677e8da3eb96f69792",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST_PRE_BLOCKER_RESOLUTION.json",
+        "bytes": 17038,
+        "sha256": "8c9c0fa13aeb7cfe4df95252fd6e7a0469f87eb370d43c7a82df7072c139dcf5",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY.patch",
+        "bytes": 421936,
+        "sha256": "157800bbbf79564bb04f0cb3b3813487b06b4e87c367389e64f9f6e69bad68bd",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY_FROZEN_REVIEW.patch",
+        "bytes": 398925,
+        "sha256": "76006d26bf5a4642ebc531b0403083e497edbf7cee52c76398a1da5a6533f88c",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY_PRE_BLOCKER_RESOLUTION.patch",
+        "bytes": 356617,
+        "sha256": "6ff35b1c7f48d6130209a21ef912d44ed0e9171ba6e3ab273ac8c7d2c1eae7d4",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_FROZEN_REVIEW_REDACTED_FOR_COMMIT.json",
+        "bytes": 17324,
+        "sha256": "66ad0fac2332a3a84bc1d46b8aac92f014ac967b14eb79429fada35a89eab45a",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_PRE_BLOCKER_RESOLUTION.json",
+        "bytes": 15754,
+        "sha256": "c2d69e524ac1665a7f12714f733f2340b34d34feb563a81e7f272aa8db79b299",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+        "bytes": 18533,
+        "sha256": "0b0dddde5042e83cbf597f27f75f3ab7a317c77b8ef2c99ab142e36dfcd62163",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_CI_APPROVAL_PLAN_FROZEN_REVIEW.md",
+        "bytes": 10233,
+        "sha256": "65c08c904fb7f4fccebb2d035f1b32dea11ff5b06637e24f830f1eff09b586a2",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_COMPLETE_REVIEW.patch",
+        "bytes": 436722,
+        "sha256": "b319b5bd0e612acc05110fdfb177940e1afc55a4dce7004af536a985da346215",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_REVIEW.json",
+        "bytes": 5274,
+        "sha256": "9096541656098b2df5b99b1f24adb3c4d1cfaaeba11ec6a31c88074bbad23b49",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_ROOT_WORKFLOW.patch",
+        "bytes": 14786,
+        "sha256": "82515a723b7b1ab822bd1cd9e0e880daf1af3aa22aefe05f74507f812e7eda67",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_LINT_BASELINE_MATRIX.json",
+        "bytes": 62360,
+        "sha256": "c64ea0b076d62bd69b41854dca3d6ba84c39ee71dc2d6555b90d801d1f0505e8",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_LINT_STABILIZATION.json",
+        "bytes": 1610,
+        "sha256": "5f46bfd4fdfba84b88660e26a0b751049f036183f8199db1bccbece913adcbb0",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_LINT_STABILIZATION.patch",
+        "bytes": 1466,
+        "sha256": "ca015782129e4bc02db8e94527af49d52d1c2de98474738ee130893263e89d02",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_RELEASE_FAILURE_MATRIX.json",
+        "bytes": 64099,
+        "sha256": "727d49b8bb714bd6cbdbd2903ab891da5f6bb8b1f04d187a607dd01abbaf8974",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_ROOT_WORKFLOW_FROZEN_86.yml",
+        "bytes": 11002,
+        "sha256": "6d90debf293d5eb48462ac2bbece9852a9b73c247a1eb9ed9faabdfe9e8931d2",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_COMPLETE_REVIEW.patch",
+        "bytes": 433444,
+        "sha256": "ab49416bd27cbd0f006287e10010b31bbeb296813b490c7b1fde86dccaf6d80f",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_FAILURE_MATRIX.json",
+        "bytes": 12102,
+        "sha256": "611b5ec1c2fc133118f181a08f90978a91788a045efd6c92469a9cbaf78ed048",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_REPORT_REDACTED_FOR_COMMIT.md",
+        "bytes": 9950,
+        "sha256": "2d32c39603aeed249fb997bf27407c72df35ac6175b4971bb9a96cf036b881d3",
+        "reviewStatus": "STAGE"
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_TEST_RESULTS_REDACTED_FOR_COMMIT.json",
+        "bytes": 15722,
+        "sha256": "9bfd5200a69fbdb33d63b109fe983df845e3d12ea6a66f8e8a00b5978889c198",
+        "reviewStatus": "STAGE"
+      }
+    ],
+    "excludedLocalFiles": [
+      {
+        "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS.json",
+        "bytes": 18887,
+        "sha256": "ea3ec4a040ad8c11ae1b5657ecefd1cbc34748d499d8771b3c158575bcc03de1",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Contains direct local absolute temporary-fixture paths; redacted commit copy is staged."
+      },
+      {
+        "path": "qualification/AION_V02_CANDIDATE_TEST_RESULTS_FROZEN_REVIEW.json",
+        "bytes": 17392,
+        "sha256": "6962ebd1bade40b7431fb9d14be70855f744d13dd67f92da96a65c057fec4981",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Frozen local result contains direct local absolute temporary-fixture paths; original remains preserved locally and a redacted copy is staged."
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_REPORT.md",
+        "bytes": 9927,
+        "sha256": "5f9decb692a06413a7cdbebe0959a49a394767c4263f3153d9af58ece47a5bcf",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Contains a local Windows account identifier; redacted copy is staged."
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_TEST_RESULTS.json",
+        "bytes": 15700,
+        "sha256": "cabd4605b33c91b8cb9f25b9cc3452d74b8a4466aa3713bc6db4b09ffe461e52",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Contains a local Windows account identifier; redacted copy is staged."
+      },
+      {
+        "path": "qualification/AION_V02_STABILIZATION_SOURCE_OVERLAY.patch",
+        "bytes": 421936,
+        "sha256": "157800bbbf79564bb04f0cb3b3813487b06b4e87c367389e64f9f6e69bad68bd",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Byte-identical duplicate of AION_V02_CANDIDATE_SOURCE_OVERLAY.patch."
+      },
+      {
+        "path": "qualification/AION_V02_CI_APPROVAL_PLAN.md",
+        "bytes": 13902,
+        "sha256": "4b279b16d1658fe782b350bfff8dc98e6af065dbed8097ce8ba33da88d5dec91",
+        "reviewStatus": "EXCLUDE",
+        "reason": "Superseded by AION_V02_CANDIDATE_COMMIT_PLAN.md after the workflow-only review revision. Preserved locally as prior 86-path checkpoint evidence."
+      }
+    ],
+    "ignoredGeneratedPatterns": [
+      "versions/0.1.1-dev/source/**/node_modules/**",
+      "versions/0.1.1-dev/source/**/dist/**",
+      "versions/0.1.1-dev/source/native/**/bin/**",
+      "versions/0.1.1-dev/source/native/**/obj/**",
+      "versions/0.1.1-dev/source/native/windows-containment-helper/artifacts/**",
+      "Temporary fixture directories outside the Candidate worktree",
+      "Local credentials and environment files",
+      "Browser/CDP, Computer Use, and unrelated work outside the Candidate path inventory"
+    ]
+  },
+  "note": "Original local evidence files are preserved and remain unchanged. Commit-safe redacted copies retain the test result while omitting local account and temporary directory names."
+}

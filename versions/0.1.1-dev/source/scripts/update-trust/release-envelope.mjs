@@ -186,7 +186,7 @@ export function rootKey(policy, keyId, now, historical = false) {
   if (roots.length !== 1) refuse('RELEASE_KEY_UNTRUSTED');
   const root = roots[0];
   if (root.algorithm !== 'ecdsa-p256-sha256-p1363' || root.revoked !== false
-    || !Array.isArray(root.roles) || !root.roles.includes('release') || (!historical && !root.roles.includes('recovery'))
+    || !Array.isArray(root.roles) || !root.roles.includes(historical ? 'recovery' : 'release')
     || (historical && root.allowHistoricalRecovery !== true)
     || !decimal(root.notBefore, 253402300799n) || !decimal(root.expiresAt, 253402300799n)
     || now < BigInt(root.notBefore) || now >= BigInt(root.expiresAt)) refuse('RELEASE_KEY_UNTRUSTED');
@@ -211,10 +211,10 @@ export function validateRelationships(payload, policy, now) {
   if (issued !== BigInt(payload.notBefore) || expiry <= issued || now < issued || now >= expiry
     || issued > now + BigInt(policy.limits.maximumFutureSkewSeconds)
     || expiry - issued > BigInt(policy.limits.maximumValiditySeconds)) refuse('RELEASE_TIME_INVALID');
-  const artifactName = expectedArtifactName(payload.platform, payload.architecture, payload.distribution, payload.version);
-  const previousArtifactName = expectedArtifactName(payload.platform, payload.architecture, payload.distribution, payload.previous.version);
-  if (payload.artifact.name !== artifactName || payload.provenance.name !== 'PROVENANCE.json'
-    || payload.previous.artifact.name !== previousArtifactName || payload.previous.provenance.name !== 'PROVENANCE.json'
+  if (!isAcceptedArtifactName(payload.platform, payload.architecture, payload.distribution, payload.version, payload.artifact.name)
+    || payload.provenance.name !== 'PROVENANCE.json'
+    || !isAcceptedArtifactName(payload.platform, payload.architecture, payload.distribution, payload.previous.version, payload.previous.artifact.name)
+    || payload.previous.provenance.name !== 'PROVENANCE.json'
     || [payload.artifact, payload.previous.artifact].some(identity => BigInt(identity.sizeBytes) > BigInt(policy.limits.maximumPackageBytes))
     || [payload.provenance, payload.previous.provenance].some(identity => BigInt(identity.sizeBytes) > BigInt(policy.limits.maximumProvenanceBytes))) refuse('RELEASE_ARTIFACT_INVALID');
   const currentVersion = payload.version.split('.').map(BigInt);
@@ -235,6 +235,12 @@ export function expectedArtifactName(platform, architecture, distribution, versi
   if (platform === 'darwin' && (architecture === 'x64' || architecture === 'arm64') && distribution === 'macos-zip')
     return `AION-MCP-Gateway-${version}-${architecture}.zip`;
   refuse('RELEASE_TARGET_UNSUPPORTED');
+}
+
+export function isAcceptedArtifactName(platform, architecture, distribution, version, name) {
+  if (name === expectedArtifactName(platform, architecture, distribution, version)) return true;
+  return platform === 'win32' && architecture === 'x64' && distribution === 'windows-nsis'
+    && name === `lnwjud-Setup-${version}.exe`;
 }
 
 export function authenticateEnvelope(bytes, policy, now) {

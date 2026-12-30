@@ -819,7 +819,7 @@ function updateStatus(value: unknown): UpdateStatus {
     throw new Error('Invalid IPC response');
   }
   const mode = value.mode;
-  if (mode !== undefined && mode !== 'platform' && mode !== 'download') throw new Error('Invalid IPC response');
+  if (mode !== undefined && mode !== 'platform' && mode !== 'download' && mode !== 'manual') throw new Error('Invalid IPC response');
   const progress = value.progressPercent;
   if (progress !== null && (typeof progress !== 'number' || !Number.isFinite(progress))) throw new Error('Invalid IPC response');
   return {
@@ -1780,6 +1780,10 @@ const api: AionApi = {
   installUpdate: () => invoke(ipcChannels.installUpdate).then((value: unknown) => {
     if (!isRecord(value)) throw new Error('Invalid IPC response');
     return { accepted: booleanField(value, 'accepted'), status: updateStatus(value.status) };
+  }),
+  openManualUpdateRelease: () => invoke(ipcChannels.openManualUpdateRelease).then((value: unknown) => {
+    if (!isRecord(value)) throw new Error('Invalid IPC response');
+    return { opened: booleanField(value, 'opened') };
   }),
   getGitDiff: (request: GetGitDiffRequest): Promise<GetGitDiffResponse> =>
     invoke(ipcChannels.getGitDiff, request).then((value: unknown) => {

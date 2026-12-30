@@ -45,6 +45,8 @@ if (!['win32', 'darwin', 'linux'].includes(platform)
   || !/^[0-9a-f]{64}$/iu.test(target.archiveSha256 ?? '')) {
   throw new Error(`Bundled tunnel-client target declaration is invalid for ${targetKey}`);
 }
+const cosignPath = process.env.AION_COSIGN_PATH?.trim() || 'cosign';
+await assertSupportedCosignVersion(cosignPath);
 
 const archiveName = `tunnel-client-v${VERSION}-${target.releaseTarget}-${target.releaseArch}.zip`;
 const licenseName = `tunnel-client-v${VERSION}-${target.releaseTarget}-${target.releaseArch}-licenses.txt`;
@@ -64,6 +66,19 @@ if (expectedArchiveSha256 === undefined) throw new Error(`Official tunnel-client
 if (expectedArchiveSha256 !== pinnedArchiveSha256) throw new Error(`Official tunnel-client checksum changed for ${archiveName}`);
 
 await downloadIfNeeded(`${RELEASE_BASE}/${archiveName}`, archivePath, expectedArchiveSha256);
+for (const assetName of [licenseName, spdxName]) {
+  const expectedSha256 = checksums.get(assetName);
+  if (expectedSha256 === undefined) throw new Error(`Official tunnel-client checksum is missing for ${assetName}`);
+  await downloadIfNeeded(`${RELEASE_BASE}/${assetName}`, path.join(vendorRoot, assetName), expectedSha256);
+}
+
+const provenanceName = tunnelDependency.provenanceAsset;
+if (provenanceName !== `tunnel-client-v${VERSION}-provenance.sigstore.json`) throw new Error('Bundled tunnel-client provenance declaration is invalid');
+const provenancePath = path.join(vendorRoot, provenanceName);
+await downloadText(`${RELEASE_BASE}/${provenanceName}`, provenancePath);
+await assertCanonicalFile(provenancePath);
+await verifyProvenance(provenancePath, archivePath, archiveName, expectedArchiveSha256);
+
 await rm(extractRoot, { recursive: true, force: true });
 await mkdir(extractRoot, { recursive: true });
 await assertCanonicalDirectory(extractRoot);
@@ -80,20 +95,9 @@ await mkdir(bundleRoot, { recursive: true });
 await assertCanonicalDirectory(bundleRoot);
 await copyFile(executable, path.join(bundleRoot, executableName));
 if (platform !== 'win32') await chmod(path.join(bundleRoot, executableName), 0o755);
-
-for (const assetName of [licenseName, spdxName]) {
-  const expectedSha256 = checksums.get(assetName);
-  if (expectedSha256 === undefined) throw new Error(`Official tunnel-client checksum is missing for ${assetName}`);
-  const destination = path.join(bundleRoot, assetName);
-  await downloadIfNeeded(`${RELEASE_BASE}/${assetName}`, destination, expectedSha256);
+for (const assetName of [licenseName, spdxName, provenanceName]) {
+  await copyFile(path.join(vendorRoot, assetName), path.join(bundleRoot, assetName));
 }
-
-const provenanceName = tunnelDependency.provenanceAsset;
-if (provenanceName !== `tunnel-client-v${VERSION}-provenance.sigstore.json`) throw new Error('Bundled tunnel-client provenance declaration is invalid');
-const provenancePath = path.join(bundleRoot, provenanceName);
-await downloadText(`${RELEASE_BASE}/${provenanceName}`, provenancePath);
-await assertCanonicalFile(provenancePath);
-await verifyProvenance(provenancePath, archivePath, archiveName, expectedArchiveSha256);
 await writeAtomic(path.join(bundleRoot, 'SHA256SUMS.txt'), checksumsText);
 await writeAtomic(path.join(bundleRoot, 'BUNDLED_TUNNEL_CLIENT.json'), `${JSON.stringify({
   schemaVersion: 1,
@@ -247,18 +251,7 @@ async function verifyProvenance(provenancePath, archivePath, expectedSubjectName
 }
 
 async function verifyProvenanceWithCosign(provenancePath, archivePath) {
-  const cosignPath = process.env.AION_COSIGN_PATH?.trim() || 'cosign';
-  let versionOutput;
-  try {
-    const version = await execFileAsync(cosignPath, ['version'], { encoding: 'utf8', shell: false, env: sanitizedEnvironment(), windowsHide: true, timeout: 30_000, maxBuffer: 64 * 1024 });
-    versionOutput = `${version.stdout ?? ''}\n${version.stderr ?? ''}`;
-  } catch (error) {
-    throw new Error(`Sigstore provenance verification requires cosign >= ${MINIMUM_COSIGN_VERSION.join('.')}: ${error instanceof Error ? error.message.slice(0, 256) : 'cosign could not run'}`);
-  }
-  const match = /(?:^|\s)v(\d+)\.(\d+)\.(\d+)(?:\s|$)/m.exec(versionOutput);
-  if (match === null || compareVersions([Number(match[1]), Number(match[2]), Number(match[3])], MINIMUM_COSIGN_VERSION) < 0) {
-    throw new Error(`Sigstore provenance verification requires cosign >= ${MINIMUM_COSIGN_VERSION.join('.')}`);
-  }
+  await assertSupportedCosignVersion(cosignPath);
   try {
     await execFileAsync(cosignPath, [
       'verify-blob-attestation',
@@ -271,6 +264,20 @@ async function verifyProvenanceWithCosign(provenancePath, archivePath) {
   } catch (error) {
     const detail = error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 512) : 'cosign verification failed';
     throw new Error(`Official tunnel-client Sigstore provenance failed cryptographic verification: ${detail}`);
+  }
+}
+
+async function assertSupportedCosignVersion(executablePath) {
+  let versionOutput;
+  try {
+    const version = await execFileAsync(executablePath, ['version'], { encoding: 'utf8', shell: false, env: sanitizedEnvironment(), windowsHide: true, timeout: 30_000, maxBuffer: 64 * 1024 });
+    versionOutput = `${version.stdout ?? ''}\n${version.stderr ?? ''}`;
+  } catch (error) {
+    throw new Error(`Sigstore provenance verification requires cosign >= ${MINIMUM_COSIGN_VERSION.join('.')}: ${error instanceof Error ? error.message.slice(0, 256) : 'cosign could not run'}`);
+  }
+  const match = /(?:^|\s)v(\d+)\.(\d+)\.(\d+)(?:\s|$)/m.exec(versionOutput);
+  if (match === null || compareVersions([Number(match[1]), Number(match[2]), Number(match[3])], MINIMUM_COSIGN_VERSION) < 0) {
+    throw new Error(`Sigstore provenance verification requires cosign >= ${MINIMUM_COSIGN_VERSION.join('.')}`);
   }
 }
 

@@ -7,6 +7,22 @@ import { UPDATE_WORKER_PIN_SHA256, UPDATE_WORKER_SHA256 } from '../src/main/upda
 
 const resourceDirectory = path.resolve(import.meta.dirname, '../build');
 const temporaryDirectories: string[] = [];
+const bootstrapOnlyCapability = {
+  kind: 'unavailable',
+  reason: 'TRANSACTION_BOOTSTRAP_ONLY',
+  negotiation: {
+    bridgeProtocol: 1,
+    workerProtocol: 1,
+    serviceProtocol: 3,
+    authorizationProtocol: 3,
+    schemaSupported: true,
+    receiptVerified: false,
+    authorityTrusted: false,
+    transactionAdmitted: false,
+    executionAvailable: false,
+    operationallyQualified: false,
+  },
+};
 afterEach(async () => {
   vi.unstubAllEnvs();
   await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
@@ -22,7 +38,7 @@ describe.skipIf(process.platform !== 'win32' || process.arch !== 'x64')('publish
     const directory = await temporaryDirectory();
     const client = createNativeUpdateBootstrapClient(directory, process.execPath, resourceDirectory);
     await expect(client.recoverBeforeStartup()).resolves.toEqual({ kind: 'ready' });
-    await expect(client.automaticCapability()).resolves.toEqual({ kind: 'unavailable', reason: 'TRANSACTION_BOOTSTRAP_ONLY' });
+    await expect(client.automaticCapability()).resolves.toEqual(bootstrapOnlyCapability);
     expect((await lstat(path.join(directory, 'update-transactions', 'owner.lock'))).isFile()).toBe(true);
   });
 
@@ -57,6 +73,6 @@ describe.skipIf(process.platform !== 'win32' || process.arch !== 'x64')('publish
     vi.stubEnv('DOTNET_ADDITIONAL_DEPS', path.join(directory, 'untrusted-dependencies.json'));
     vi.stubEnv('CORECLR_ENABLE_PROFILING', '1');
     const client = createNativeUpdateBootstrapClient(directory, process.execPath, resourceDirectory);
-    await expect(client.automaticCapability()).resolves.toEqual({ kind: 'unavailable', reason: 'TRANSACTION_BOOTSTRAP_ONLY' });
+    await expect(client.automaticCapability()).resolves.toEqual(bootstrapOnlyCapability);
   });
 });

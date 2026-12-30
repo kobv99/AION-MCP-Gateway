@@ -67,6 +67,17 @@ internal sealed class ReleaseSchema
     internal int EnvelopeBytes => schema.GetProperty("limits").GetProperty("envelopeBytes").GetInt32();
     internal int PayloadBytes => schema.GetProperty("limits").GetProperty("payloadBytes").GetInt32();
     internal int Depth => schema.GetProperty("limits").GetProperty("maxDepth").GetInt32();
+    internal string? StringConstant(string objectName, string fieldName)
+    {
+        try
+        {
+            var field = schema.GetProperty("objects").GetProperty(objectName).GetProperty("fields").GetProperty(fieldName);
+            return field.GetProperty("kind").GetString() == "string"
+                && field.TryGetProperty("constant", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() : null;
+        }
+        catch (Exception) { return null; }
+    }
     internal byte[] EncodeReleaseIdentity(ReadOnlySpan<byte> bytes)
     {
         if (sourceDigest != "35349e5d31e1cab882e18c5c4808d8f65a6ca6a21200d3f0ea78507bb8e47458")

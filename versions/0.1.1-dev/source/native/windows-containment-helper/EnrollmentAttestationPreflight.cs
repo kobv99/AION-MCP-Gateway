@@ -109,7 +109,7 @@ internal sealed class AttestationOwner
         ReleaseBuildEvidence.RequireRun(ReadRun(candidate), candidate);
         foreach (var (subject, bundle) in new[] { (candidate.Artifact, "artifact.bundle.json"), (SignedRelease.Identity(candidate.Payload.GetProperty("provenance")), "provenance.bundle.json") })
         {
-            var output = RunCommand(["attestation", "verify", files.AbsolutePath(subject.Name), "--repo", "engasnm111/lnwjud",
+            var output = RunCommand(["attestation", "verify", files.AbsolutePath(subject.Name), "--repo", "kobv99/AION-MCP-Gateway",
                 "--bundle", files.AbsolutePath(bundle), "--cert-oidc-issuer", authority.Issuer,
                 "--signer-workflow", authority.BuilderWorkflowUri["https://github.com/".Length..].Split('@')[0],
                 "--signer-digest", authority.BuilderDigest, "--source-digest", ReleaseValues.Text(source, "commit"),
@@ -139,8 +139,8 @@ internal sealed class AttestationOwner
             Proxy = null, AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.None };
         using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         using var request = new HttpRequestMessage(HttpMethod.Get,
-            $"https://api.github.com/repos/engasnm111/lnwjud/actions/runs/{ReleaseValues.Text(source, "runId")}/attempts/{ReleaseValues.Text(source, "runAttempt")}");
-        request.Headers.UserAgent.ParseAdd("lnwjud-enrollment-attestation/1");
+            $"https://api.github.com/repos/kobv99/AION-MCP-Gateway/actions/runs/{ReleaseValues.Text(source, "runId")}/attempts/{ReleaseValues.Text(source, "runAttempt")}");
+        request.Headers.UserAgent.ParseAdd("aion-release-attestation/1");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token).GetAwaiter().GetResult();
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > ReleaseBuildEvidence.MaximumOutput)

@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T04:47:27.714Z",
+  "candidate": {
+    "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "head": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "state": "DIRTY_UNCOMMITTED",
+    "manifestPath": "qualification/AION_V02_CANDIDATE_SOURCE_MANIFEST.json",
+    "manifestSha256": "8c9c0fa13aeb7cfe4df95252fd6e7a0469f87eb370d43c7a82df7072c139dcf5",
+    "overlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157",
+    "patchPath": "qualification/AION_V02_CANDIDATE_SOURCE_OVERLAY.patch",
+    "patchSha256": "6ff35b1c7f48d6130209a21ef912d44ed0e9171ba6e3ab273ac8c7d2c1eae7d4",
+    "lockfileSha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "sourcePaths": 59,
+    "added": 23,
+    "modified": 36,
+    "deleted": 0
+  },
+  "implementation": {
+    "providerFunctions": [
+      "fetchAionTransactionalReleasePackage",
+      "runAionVerifiedTransactionalReleaseHandoff"
+    ],
+    "ciPayloadFunctions": [
+      "createUnsignedAionV3CiPayload",
+      "buildAionV3CiPayload"
+    ],
+    "syntheticEndToEnd": "Provider -> exact V3 receipt + ZIP -> existing package staging -> existing Service adapter -> V3 admission -> Execute once -> Status reconciliation",
+    "legacyElectronInstallerCalled": false,
+    "desktopCoordinatorIntegrated": false,
+    "productionExecutionGateEnabled": false,
+    "productionTrustRootChanged": false,
+    "operationalQualification": false
+  },
+  "publicRelease": {
+    "repository": "kobv99/AION-MCP-Gateway",
+    "tag": "v0.1.1-dev",
+    "prerelease": true,
+    "assets": [
+      "AION-MCP-Gateway-Portable-0.1.1-dev.exe",
+      "AION-MCP-Gateway-Setup-0.1.1-dev.exe",
+      "AION-MCP-Gateway-Setup-0.1.1-dev.exe.blockmap",
+      "AION-RELEASE.json",
+      "latest.yml",
+      "portable.yml",
+      "PROVENANCE.json",
+      "SHA256SUMS.txt"
+    ],
+    "transactionalV3PairPresent": false,
+    "releasePublishedAt": "2026-12-23T09:29:35Z"
+  },
+  "testResults": [
+    {
+      "name": "Clean frozen dependencies",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 install --frozen-lockfile --ignore-scripts --store-dir \"$env:TEMP\\aion-v02-candidate-pnpm-store-e124f8e2-10.15.0\"",
+      "result": "Install completed in the Candidate-only store. Lockfile SHA-256 matched feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Dependency store integrity",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 store status --store-dir (Join-Path $env:TEMP 'aion-v02-candidate-pnpm-store-e124f8e2-10.15.0')",
+      "result": "Packages in the store are untouched. Registry was https://registry.npmjs.org/.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Focused existing 45 Node regressions",
+      "status": "PASS",
+      "command": "node --test packages/process/src/windows-update-service-adapter.node.test.mjs apps/desktop/tests/native-update-bridge.node.test.mjs apps/desktop/tests/update-authority-contract.node.test.mjs apps/desktop/tests/transactional-package-handoff.node.test.mjs",
+      "result": "45 passed, 0 failed, 0 skipped. Rerun on the final Candidate overlay after legacy schema restoration and final generated-integrity build.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Release Provider and unsigned payload regressions",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 test:update-transactional-release",
+      "result": "14 passed, 0 failed, 0 skipped. Rerun on the final Candidate overlay. Includes interrupted ZIP cleanup, invalid signature, repository/package binding, synthetic service handoff, execute-once and status reconciliation.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Non-privileged process component regressions",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 --filter @aion/process exec vitest run --fileParallelism=false --exclude **/*.node.test.mjs --exclude src/windows-native-authority.test.ts --exclude src/windows-contained-launch.test.ts --exclude src/windows-contained-process.test.ts",
+      "result": "135 passed, 3 skipped, 0 failed across 12 files on the final Candidate overlay. Actual Windows Service tests were excluded.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "TypeScript build check",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 typecheck",
+      "result": "tsc --build succeeded on the final Candidate overlay.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Desktop and workspace source build",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 --filter @aion/desktop... build",
+      "result": "18 workspace projects built on the final Candidate overlay. Candidate containment helper preparation and Desktop main/preload/renderer build completed.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Containment helper candidate build",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 --filter @aion/desktop... build",
+      "result": "Final Candidate helper SHA-256 3a807f6850f9978b53a152196027fbf30dbd98a0d2bfa63ac228544315a74baa; pin SHA-256 dcb0dd17c8901d66ef5b72b7ff1a5de072607d65a37934aebf7bb4d818161d6e; runtime SHA-256 aa2627eb3fec73036d7a4cb60a17448aad33651d4ba60e4368f0ec96e4dea187.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Native update worker candidate build",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 prepare:update-worker",
+      "result": "Final Candidate Worker SHA-256 b9ad797e60707d7f34290407c9b460606ef5de5844d55dd90f15b9cdc7261480; buildId aion-update-worker-bootstrap-v1; protocol 1; installationEffects false.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Targeted ESLint for new Provider and payload files",
+      "status": "PASS",
+      "command": "corepack pnpm@10.15.0 exec eslint apps/desktop/src/main/aion-transactional-release-provider.ts apps/desktop/tests/aion-transactional-release-provider.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs",
+      "result": "No errors on the final Candidate overlay.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Full workspace lint",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 lint",
+      "result": "Final overlay reports 294 errors, 0 warnings. Exact base revision also reports 294 errors and 0 warnings. Normalized file/line/column/message diagnostics are identical, with 0 Candidate-only diagnostics.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Integration tests",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:integration",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 1 passed, 2 failed of 3. One existing handoff prompt assertion expects legacy text. The native writer test was rejected because the installed Service image does not match this Candidate.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Desktop acceptance tests",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:acceptance",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 35 passed, 5 failed of 40. Failures include missing Candidate PowerShell helper paths, a legacy tool-catalog expectation, and writer-registration failure against the mismatched installed Service.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Packaging regressions",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:packaging",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 98 passed, 7 failed, 2 skipped of 107. Failures include stale identity/launcher expectations, missing native/windows-ocr/windows-ocr.csproj, and an installed-layout file-order assertion.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Release gate regressions",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:release-gate",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 61 passed, 10 failed of 71. Existing workflow, release-note and platform acceptance expectations fail.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Release metadata and trust regressions",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:update-release-metadata",
+      "result": "Final overlay rerun reports 157 passed, 58 failed of 215. Exact base revision reports 135 passed, 62 failed of 197. Failure-title comparison found 0 Candidate-only failing names and 4 baseline-only failing names. Totals differ, so the comparison is not one-to-one. Existing failures remain.",
+      "testedOverlaySha256": "e6b0c64a1db4c3b4ed827bfc4eb1b009b9bd6b08717b957f7693b0567f1d2157"
+    },
+    {
+      "name": "Version contract regressions",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 test:version",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 3 passed, 2 failed, 18 skipped of 23. README/current-public-release assertions are stale relative to the public v0.1.1-dev release.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Full process workspace suite",
+      "status": "FAIL",
+      "command": "corepack pnpm@10.15.0 --filter @aion/process test",
+      "result": "Prior-overlay run (testedOverlaySha256 is recorded above), not rerun after final Candidate edits. 148 passed, 3 skipped, 10 failed. Failures were SERVICE_ENDPOINT_PACKAGE_MISMATCH from actual Windows Service tests on this host.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Windows installer/ZIP packaging",
+      "status": "BLOCKED",
+      "command": "corepack pnpm@10.15.0 package:windows (not run)",
+      "result": "Candidate source references native/windows-ocr/windows-ocr.csproj, which is absent. The packaging script also executes pinned bundled runtime probes, so no full package command was run on the primary host.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Native IPC and operational rollback",
+      "status": "BLOCKED",
+      "command": "Not run against Installed AION",
+      "result": "No disposable Windows environment available. Actual service test paths on the primary host returned SERVICE_ENDPOINT_PACKAGE_MISMATCH. No install, update, rollback or service configuration change was performed.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Non-signing GitHub CI dispatch",
+      "status": "NOT_RUN",
+      "command": "Workflow dispatch not performed",
+      "result": "Candidate remains uncommitted at base ac963cdd271a71c0ec7476e4c06d0ee5c89a657b. Owner approval is required before commit, push or dispatch.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Workflow static validation",
+      "status": "PASS",
+      "command": "YAML 1.2 parser plus immutable action-reference check",
+      "result": "Workflow parsed. Trigger is workflow_dispatch only, contents permission is read, and all five third-party actions use 40-character commit references. actionlint is not installed.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    },
+    {
+      "name": "Workflow availability on GitHub default branch",
+      "status": "BLOCKED",
+      "command": "Read-only GitHub REST API check of repository default_branch and .github/workflows/aion-v02-candidate-qualification.yml",
+      "result": "Default branch is dev. The new Candidate workflow is absent from dev, so GitHub workflow_dispatch cannot run it yet.",
+      "testedOverlaySha256": "d2eaa644b20f9370db4d2bae23bd804ad4a78c81823679409ada3b5be5ba64c3"
+    }
+  ],
+  "constraints": {
+    "installedRuntimeChanged": false,
+    "fullBypassChanged": false,
+    "tunnelOrCredentialsChanged": false,
+    "productionSigningPerformed": false,
+    "authorityEnrolled": false,
+    "windowsRestarted": false,
+    "gitCommitCreated": false,
+    "pushPerformed": false,
+    "workflowDispatchPerformed": false,
+    "releasePublished": false
+  },
+  "verdict": {
+    "implementation": "PARTIAL_SOURCE_AND_SYNTHETIC_COMPONENT_VERIFIED",
+    "candidateQualification": "NOT_READY",
+    "operationalReadiness": "BLOCKED_NOT_READY",
+    "reason": "Focused Synthetic and component regressions pass on the final Candidate overlay, but full workspace lint and release metadata/trust regressions still fail. Windows packaging and actual IPC/rollback qualification are blocked."
+  },
+  "ciWorkflow": {
+    "trigger": "workflow_dispatch",
+    "defaultBranch": "dev",
+    "workflowPresentOnDefaultBranch": false,
+    "dispatchReady": false,
+    "blocker": "GitHub Actions requires a workflow_dispatch workflow file to exist on the repository default branch. Owner approval is needed to place this workflow on dev or select an already-present workflow."
+  },
+  "baselineComparisons": {
+    "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+    "checkout": "Local shared clone checked out detached at the exact base revision. Candidate worktree was not reset or modified.",
+    "releaseMetadata": {
+      "command": "node --test <files from package.json scripts.test:update-release-metadata>",
+      "baseline": {
+        "tests": 197,
+        "passed": 135,
+        "failed": 62
+      },
+      "candidateFinalOverlay": {
+        "tests": 215,
+        "passed": 157,
+        "failed": 58
+      },
+      "candidateOnlyFailureNames": 0,
+      "baselineOnlyFailureNames": 4,
+      "interpretation": "No candidate-only failing test names were found. Four baseline failure names do not fail in Candidate. The suite totals differ, so the raw pass delta is not a one-to-one comparison. Remaining failures still block a green suite."
+    },
+    "lint": {
+      "command": "corepack pnpm@10.15.0 lint",
+      "baseline": {
+        "errors": 294,
+        "warnings": 0
+      },
+      "candidateFinalOverlay": {
+        "errors": 294,
+        "warnings": 0
+      },
+      "candidateOnlyDiagnostics": 0,
+      "interpretation": "Normalized ESLint file, line, column and message diagnostics are identical between exact base and Candidate."
+    }
+  }
+}

@@ -11,7 +11,9 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private readonly object gate = new();
     private readonly string stateRoot;
     private readonly string installationRoot;
-    private readonly ReleaseTrustPolicy policy = ReleaseTrustPolicy.Embedded();
+    private readonly ReleaseTrustPolicy policy;
+    private readonly AionV3PolicySigningKeyResolver receiptTrust;
+    private readonly AionV3ReceiptReplayGuard receiptReplayGuard;
     private WindowsStoreIO? store;
     private UpdateTransactionStore? transactions;
     private NativeUpdateEligibility? eligibility;
@@ -22,7 +24,13 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private readonly List<AttestationOwner> heldVerifiers = [];
 
     private WindowsServiceUpdateRuntime(string stateRoot, string installationRoot)
-        => (this.stateRoot, this.installationRoot) = (stateRoot, installationRoot);
+    {
+        this.stateRoot = stateRoot;
+        this.installationRoot = installationRoot;
+        policy = ReleaseTrustPolicy.Embedded();
+        receiptTrust = new AionV3PolicySigningKeyResolver(policy);
+        receiptReplayGuard = new AionV3ReceiptReplayGuard(PersistReceiptBinding);
+    }
 
     internal static WindowsServiceUpdateRuntime Installed(ServiceEndpointIdentity.ProductionServiceAuthority authority, string serviceStore)
     {
@@ -43,6 +51,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
             if (store.Read("installation.pending.json") is not null || store.Read("offer.pending.json") is not null)
                 throw new Refusal("UPDATE_AUTHORITY_PUBLICATION_PENDING");
             installed = NativeInstalledUpdate.Decode((store.Read("installation.json") ?? throw new Refusal("UPDATE_ENROLLMENT_UNVERIFIED")).Bytes);
+            RestoreReceiptBindings();
             eligibility = NativeUpdateEligibility.Open(store, installed.InstallationId);
             transactions = new UpdateTransactionStore(store, installed.InstallationId);
             var transaction = transactions.ReadTransaction();
@@ -72,16 +81,18 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
             try
             {
                 RequireExisting(sid);
+                var negotiation = AionV3ServiceAdmission.Negotiate(policy);
+                if (!negotiation.SchemaSupported || !negotiation.AuthorityTrusted)
+                    return UpdateUnavailable(negotiation.Reason);
                 if (installed?.Accepted != true || eligibility is null || transactions is null)
-                    return Unavailable("UPDATE_BASELINE_ACCEPTANCE_REQUIRED");
+                    return UpdateUnavailable("UPDATE_BASELINE_ACCEPTANCE_REQUIRED");
                 var current = transactions.ReadTransaction();
-                if (current is { SafeToStart: false }) return new() { ["kind"] = "held", ["reason"] = "UPDATE_TRANSACTION_PENDING" };
+                if (current is { SafeToStart: false }) return UpdateUnavailable("UPDATE_TRANSACTION_PENDING", "held");
                 _ = eligibility.ClosingPosition(sid);
-                return new() { ["kind"] = "available", ["version"] = installed.Version,
-                    ["installationId"] = installed.InstallationId, ["releaseIdentity"] = installed.IdentityDigest };
+                return UpdateUnavailable("AION_RELEASE_RECEIPT_REQUIRED");
             }
-            catch (Refusal error) { return Unavailable(error.Reason); }
-            catch { return Unavailable("UPDATE_AUTHORITY_UNAVAILABLE"); }
+            catch (Refusal error) { return UpdateUnavailable(error.Reason); }
+            catch { return UpdateUnavailable("UPDATE_AUTHORITY_UNAVAILABLE"); }
         }
     }
 
@@ -119,6 +130,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
         Directory.CreateDirectory(stateRoot);
         using var root = ServiceEndpointIdentity.OpenProtected(stateRoot, true);
         store = new WindowsStoreIO(stateRoot);
+        RestoreReceiptBindings();
         var profile = NativeUpdateData.DefaultProfile(caller.PrimaryToken.DangerousGetHandle());
         installed = new(identity, caller.Sid, profile, Convert.ToBase64String(EncodeLayout(local)), null, null, null,
             null, 0, 0, ReleaseAuthorizationPurpose.Baseline, new(StringComparer.Ordinal) { [initial.Id] = profile });
@@ -132,6 +144,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private JsonObject Enroll(JsonObject input, AuthenticatedPipeCaller caller)
     {
         Wire.Fields(input, "packageDirectory");
+        AionUpdateAuthorityContract.Require(policy);
         if (installed is null || store is null || transactions is null) throw new Refusal("UPDATE_MANAGED_LAUNCH_REQUIRED");
         if (installed.Accepted) return new() { ["kind"] = "enrolled", ["installationId"] = installed.InstallationId,
             ["version"] = installed.Version, ["releaseIdentity"] = installed.IdentityDigest };
@@ -163,40 +176,26 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private JsonObject Prepare(JsonObject input, string sid)
     {
         Wire.Fields(input, "packageDirectory", "requestId", "tunnel");
-        if (installed?.Accepted != true || eligibility is null || store is null || transactions is null || session is null)
-            throw new Refusal("UPDATE_BASELINE_ACCEPTANCE_REQUIRED");
-        if (session.Updating || transactions.ReadTransaction() is { SafeToStart: false }) throw new Refusal("UPDATE_TRANSACTION_BUSY");
-        if (installed.FailedCandidates.Length >= 128) throw new Refusal("UPDATE_FAILED_CANDIDATE_LIMIT");
-        _ = eligibility.ClosingPosition(sid);
         if (!Wire.Identifier(Wire.Text(input, "requestId"))) throw new Refusal("UPDATE_REQUEST_ID_INVALID");
-        var tunnel = input["tunnel"] as JsonObject ?? throw new Refusal("UPDATE_TUNNEL_STATE_INVALID");
-        Wire.Fields(tunnel, "enabled", "wasConnected", "profileDigest");
-        var snapshot = new TunnelSnapshot(tunnel["enabled"]!.GetValue<bool>(), tunnel["wasConnected"]!.GetValue<bool>(),
-            tunnel["profileDigest"] is null ? null : Wire.Text(tunnel, "profileDigest"));
-        snapshot.Validate();
-        var selection = transactions.ReadSelection() ?? throw new Refusal("UPDATE_SLOT_SELECTION_MISSING");
-        var trust = new ReleaseTrustSnapshot(selection.Generation, selection.Revision, installed.Sequence, installed.AcceptedAt,
+        if (installed?.Accepted != true || eligibility is null || store is null || transactions is null)
+            throw new Refusal("UPDATE_BASELINE_ACCEPTANCE_REQUIRED");
+
+        var packageDirectory = Wire.Text(input, "packageDirectory");
+        using var files = new EnrollmentPackageFiles(packageDirectory);
+        var envelope = files.Read(AionV3ServiceAdmission.ReceiptFileName, AionReleaseAuthorizationV3.MaximumEnvelopeBytes);
+        var transactionId = Guid.NewGuid().ToString("D");
+        var baseline = new AionReleaseBaselineV3(installed.Version!, installed.Sequence,
             new HashSet<string>(installed.FailedCandidates, StringComparer.Ordinal));
-        var package = AuthenticatedUpdatePackage.Open(Wire.Text(input, "packageDirectory"), policy, Now(), installed.Retained(), trust);
-        NativeUpdatePayload? payload = null;
-        try
-        {
-            VerifyEvidence(package.Metadata.Candidate, package.Files);
-            payload = NativeUpdatePayload.Open(package, policy);
-            VerifyStable(payload.Layout);
-            var id = Guid.NewGuid().ToString("D");
-            var data = NativeInstalledUpdate.PlannedData(sid, id, selection.DataGeneration.Id);
-            prepared?.Dispose();
-            prepared = new(package, payload, id, Secret(), Wire.Text(input, "requestId"), snapshot, data,
-                DateTimeOffset.UtcNow.AddMinutes(5), Wire.Text(input, "packageDirectory"));
-            return new() { ["kind"] = "prepared", ["transactionId"] = id,
-                ["version"] = ReleaseValues.Text(package.Metadata.Candidate.Payload.GetProperty("release"), "version"),
-                ["artifactSha256"] = SignedRelease.Identity(package.Metadata.Candidate.Payload.GetProperty("release").GetProperty("artifact")).Sha256,
-                ["previousReleaseIdentity"] = package.Metadata.PreviousIdentitySha256,
-                ["challenge"] = prepared.Confirmation, ["generation"] = Wire.Decimal(selection.Generation),
-                ["revision"] = Wire.Decimal(transactions.ReadTransaction()?.Revision ?? 0) };
-        }
-        catch { payload?.Dispose(); package.Dispose(); throw; }
+        var installedClient = new AionInstalledClientV3(installed.Version!, AionUpdateAuthorityContract.WorkerProtocol,
+            AionUpdateAuthorityContract.ServiceProtocol, AionUpdateAuthorityContract.AuthorizationProtocolV2, 1);
+        _ = AionV3ServiceAdmission.Admit(envelope,
+            receipt => AionV3ServiceAdmission.VerifyTransactionalPackage(files, receipt, policy.MaximumPackage),
+            receiptTrust, Now().UnixSeconds, baseline, installedClient, transactionId,
+            Wire.Text(input, "requestId"), receiptReplayGuard);
+
+        if (!AionV3ServiceAdmission.ProductionExecutionGateEnabled)
+            throw new Refusal("AION_UPDATE_PRODUCTION_EXECUTION_GATE_CLOSED");
+        throw new Refusal("AION_UPDATE_EXECUTION_UNAVAILABLE");
     }
 
     private JsonObject AbortPreparation(JsonObject input)
@@ -438,6 +437,48 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private static string Secret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     private static ReleaseTimeObservation Now() => new(true, checked((ulong)DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
     private static JsonObject Unavailable(string reason) => new() { ["kind"] = "unavailable", ["reason"] = reason };
+    private JsonObject UpdateUnavailable(string reason, string kind = "unavailable")
+    {
+        var negotiation = AionV3ServiceAdmission.Negotiate(policy);
+        var result = new JsonObject
+        {
+            ["kind"] = kind,
+            ["reason"] = reason,
+            ["workerProtocol"] = AionUpdateAuthorityContract.WorkerProtocol,
+            ["serviceProtocol"] = AionUpdateAuthorityContract.ServiceProtocol,
+            ["authorizationProtocol"] = AionUpdateAuthorityContract.AuthorizationProtocolV3,
+        };
+        foreach (var item in negotiation.Encode()) result[item.Key] = item.Value?.DeepClone();
+        return result;
+    }
+    private void RestoreReceiptBindings()
+    {
+        if (store is null || installed is null) return;
+        if (store.Read("v3-receipt-bindings.pending.json") is not null)
+            throw new Refusal("AION_RELEASE_REPLAY_LEDGER_PUBLICATION_PENDING");
+        var file = store.Read("v3-receipt-bindings.json");
+        receiptReplayGuard.Restore(file is null ? [] : AionV3ReceiptReplayJournal.Decode(file.Bytes, installed.InstallationId));
+    }
+    private void PersistReceiptBinding(AionV3TransactionReceiptBinding binding)
+    {
+        var activeStore = store ?? throw new Refusal("AION_RELEASE_REPLAY_LEDGER_UNAVAILABLE");
+        var installationId = installed?.InstallationId ?? throw new Refusal("AION_RELEASE_REPLAY_LEDGER_UNAVAILABLE");
+        if (activeStore.Read("v3-receipt-bindings.pending.json") is not null)
+            throw new Refusal("AION_RELEASE_REPLAY_LEDGER_PUBLICATION_PENDING");
+        var current = activeStore.Read("v3-receipt-bindings.json");
+        var bindings = current is null ? new List<AionV3TransactionReceiptBinding>()
+            : AionV3ReceiptReplayJournal.Decode(current.Bytes, installationId).ToList();
+        if (bindings.Count >= AionV3ReceiptReplayJournal.MaximumEntries)
+            throw new Refusal("AION_RELEASE_REPLAY_LEDGER_FULL");
+        bindings.Add(binding);
+        var bytes = AionV3ReceiptReplayJournal.Encode(installationId, bindings);
+        activeStore.Stage("v3-receipt-bindings.pending.json", bytes);
+        activeStore.PublishStage("v3-receipt-bindings.pending.json", "v3-receipt-bindings.json", current?.Digest ?? "none");
+        var readback = activeStore.Read("v3-receipt-bindings.json")
+            ?? throw new Refusal("AION_RELEASE_REPLAY_LEDGER_READBACK_MISSING");
+        if (readback.Digest != ReleaseTrustPolicy.Hash(bytes) || !readback.Bytes.AsSpan().SequenceEqual(bytes))
+            throw new Refusal("AION_RELEASE_REPLAY_LEDGER_READBACK_CHANGED");
+    }
     public void Dispose() { prepared?.Dispose(); session?.Process?.Cancel(); store?.Dispose(); }
     private sealed record NativePreparation(AuthenticatedUpdatePackage Package, NativeUpdatePayload Payload, string TransactionId,
         string Confirmation, string RequestId, TunnelSnapshot Tunnel, DataGeneration Data, DateTimeOffset ExpiresAt, string Directory) : IDisposable

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T09:16:55.000Z",
+  "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "command": "corepack pnpm@10.15.0 run lint",
+  "diagnostics": {
+    "before": {
+      "total": 294,
+      "no-undef": 265,
+      "@typescript-eslint/no-unused-vars": 13,
+      "@typescript-eslint/no-require-imports": 8,
+      "other": 8
+    },
+    "after": {
+      "total": 61,
+      "files": 22,
+      "no-undef": 40,
+      "@typescript-eslint/no-unused-vars": 13,
+      "@typescript-eslint/explicit-function-return-type": 4,
+      "no-empty": 4,
+      "@typescript-eslint/no-require-imports": 0
+    },
+    "changedJsTsFilesTargeted": 51,
+    "changedJsTsFilesWithErrors": 0
+  },
+  "configurationChange": {
+    "path": "versions/0.1.1-dev/source/eslint.config.mjs",
+    "summary": "Scoped Node ESM and CommonJS globals to matching file globs. Scoped no-redeclare and CommonJS no-require-imports behavior to the applicable runtime.",
+    "globalDisableAdded": false,
+    "globalIgnoreAdded": false,
+    "blanketGlobalsAdded": false,
+    "separateReviewPatch": "qualification/AION_V02_LINT_STABILIZATION.patch",
+    "separateReviewPatchSha256": "ca015782129e4bc02db8e94527af49d52d1c2de98474738ee130893263e89d02"
+  },
+  "disposition": {
+    "stableReleaseLintGate": "CLOSED",
+    "remainingErrorsClassifiedAs": "existing source baseline debt outside the changed JavaScript and TypeScript source set",
+    "followUp": "Review remaining no-undef, unused variable, empty block, and return-type diagnostics in a separate baseline cleanup patch."
+  }
+}

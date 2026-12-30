@@ -99,6 +99,7 @@ export const ipcChannels = {
   factoryReset: 'aion:factory-reset',
   checkForUpdates: 'aion:check-for-updates',
   installUpdate: 'aion:install-update',
+  openManualUpdateRelease: 'aion:open-manual-update-release',
   getGitDiff: 'aion:get-git-diff',
 } as const;
 
@@ -279,7 +280,7 @@ export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'r
 
 export interface UpdateStatus {
   readonly phase: UpdatePhase;
-  readonly mode?: 'platform' | 'download';
+  readonly mode?: 'platform' | 'download' | 'manual';
   readonly currentVersion: string;
   readonly availableVersion: string | null;
   readonly progressPercent: number | null;
@@ -1255,6 +1256,7 @@ export interface IpcRequestMap {
   readonly [ipcChannels.factoryReset]: undefined;
   readonly [ipcChannels.checkForUpdates]: undefined;
   readonly [ipcChannels.installUpdate]: undefined;
+  readonly [ipcChannels.openManualUpdateRelease]: undefined;
   readonly [ipcChannels.getGitDiff]: GetGitDiffRequest;
 }
 
@@ -1344,6 +1346,7 @@ export interface IpcResponseMap {
   readonly [ipcChannels.factoryReset]: { readonly accepted: boolean };
   readonly [ipcChannels.checkForUpdates]: UpdateStatus;
   readonly [ipcChannels.installUpdate]: { readonly accepted: boolean; readonly status: UpdateStatus };
+  readonly [ipcChannels.openManualUpdateRelease]: { readonly opened: boolean };
   readonly [ipcChannels.getGitDiff]: GetGitDiffResponse;
 }
 
@@ -1433,6 +1436,7 @@ export interface AionApi {
   factoryReset(): Promise<IpcResponseMap[typeof ipcChannels.factoryReset]>;
   checkForUpdates(): Promise<IpcResponseMap[typeof ipcChannels.checkForUpdates]>;
   installUpdate(): Promise<IpcResponseMap[typeof ipcChannels.installUpdate]>;
+  openManualUpdateRelease(): Promise<IpcResponseMap[typeof ipcChannels.openManualUpdateRelease]>;
   getGitDiff(request: GetGitDiffRequest): Promise<IpcResponseMap[typeof ipcChannels.getGitDiff]>;
   onLogEvent(callback: (line: LogLine) => void): () => void;
   onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;

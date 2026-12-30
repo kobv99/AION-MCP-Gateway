@@ -37,6 +37,10 @@
     <Compile Include="../../update-worker/Protocol.cs" Link="UpdateWorker/Protocol.cs" />
     <Compile Include="../../update-worker/ReleaseSchema.cs" Link="UpdateWorker/ReleaseSchema.cs" />
     <Compile Include="../../update-worker/ReleaseTrustPolicy.cs" Link="UpdateWorker/ReleaseTrustPolicy.cs" />
+    <Compile Include="../../update-worker/AionUpdateAuthorityContract.cs" Link="UpdateWorker/AionUpdateAuthorityContract.cs" />
+    <Compile Include="../../update-worker/AionReleaseAuthorizationV3.cs" Link="UpdateWorker/AionReleaseAuthorizationV3.cs" />
+    <Compile Include="../../update-worker/AionV3ServiceAdmission.cs" Link="UpdateWorker/AionV3ServiceAdmission.cs" />
+    <Compile Include="../../update-worker/AionV3HealthEvidenceContract.cs" Link="UpdateWorker/AionV3HealthEvidenceContract.cs" />
     <Compile Include="../../update-worker/ReleaseMetadataVerifier.cs" Link="UpdateWorker/ReleaseMetadataVerifier.cs" />
     <Compile Include="../../update-worker/ReleaseAuthorizationV2.cs" Link="UpdateWorker/ReleaseAuthorizationV2.cs" />
     <Compile Include="../../update-worker/EnrollmentPreflight.cs" Link="UpdateWorker/EnrollmentPreflight.cs" />
@@ -51,6 +55,7 @@
     <Compile Include="../../update-worker/NativeUpdateWriterWitness.cs" Link="UpdateWorker/NativeUpdateWriterWitness.cs" />
     <Compile Include="../EnrollmentAttestationPreflight.cs" Link="EnrollmentAttestationPreflight.cs" />
     <Compile Include="../../update-worker/tests/ReleaseMetadataTests.cs" Link="ReleaseMetadataTests.cs" />
+    <Compile Include="../../update-worker/tests/AionUpdateAuthorityContractTests.cs" Link="AionUpdateAuthorityContractTests.cs" />
     <Compile Include="../../update-worker/tests/ReleaseBuildEvidenceTests.cs" Link="ReleaseBuildEvidenceTests.cs" />
     <Compile Include="../ProfileKey.cs" Link="ProfileKey.cs" />
     <Compile Include="../PinnedDirectory.cs" Link="PinnedDirectory.cs" />
@@ -60,6 +65,7 @@
     <EmbeddedResource Include="../../../config/update-release-policy.json" LogicalName="Lnwjud.UpdateWorker.update-release-policy.json" />
     <EmbeddedResource Include="../../../config/update-release-identity-v1.json" LogicalName="Lnwjud.UpdateWorker.update-release-identity-v1.json" />
     <EmbeddedResource Include="../../../config/update-release-authorization-v2.json" LogicalName="Lnwjud.UpdateWorker.update-release-authorization-v2.json" />
+    <EmbeddedResource Include="../../../config/update-release-authorization-v3.schema.json" LogicalName="Lnwjud.UpdateWorker.update-release-authorization-v3.schema.json" />
     <EmbeddedResource Include="../../../config/update-enrollment-schema.json" LogicalName="Lnwjud.UpdateWorker.update-enrollment-schema.json" />
   </ItemGroup>
 </Project>

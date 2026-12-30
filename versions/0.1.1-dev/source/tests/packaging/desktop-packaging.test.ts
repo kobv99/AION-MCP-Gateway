@@ -56,13 +56,12 @@ describe('cross-platform desktop packaging', () => {
     const fullReadme = await readFile(path.join(repositoryRoot, 'FULL_README.md'), 'utf8');
     const usageTh = await readFile(path.join(repositoryRoot, 'docs', 'USAGE_TH.md'), 'utf8');
     expect(readme).toContain(`Source version: \`${version}\``);
-    expect(readme).toContain('There is no AION-owned public update feed or release-signing trust root.');
+    expect(readme).toContain('The Windows installer update feed points to AION GitHub Releases.');
+    expect(readme).toContain("AION's pinned P-256 release root");
+    expect(readme).not.toContain('There is no AION-owned public update feed or release-signing trust root.');
     expect(fullReadme).toContain('Upstream reference only');
     expect(usageTh).toContain('เอกสารต้นฉบับอ้างอิงเท่านั้น');
-
-    const identity = await readFile(path.join(repositoryRoot, 'docs', 'AION_IDENTITY.md'), 'utf8');
-    expect(identity).toContain(`Development source version: \`${version}\``);
-    expect(identity).toContain('lnwjud v5.9.7');
+    expect(readme).toContain('upstream lnwjud v5.9.7 source snapshot');
   });
 
   it('pins Electron 45 alpha.7 and exposes the Windows WER helper in the installed runtime', async () => {
@@ -84,7 +83,7 @@ describe('cross-platform desktop packaging', () => {
     };
 
     expect(desktopPackage.description).toBe('AION MCP Gateway local control center');
-    expect(desktopPackage.author).toBeUndefined();
+    expect(desktopPackage.author).toBe('AION MCP Gateway Project');
     expect(desktopPackage.homepage).toBeUndefined();
     expect(desktopPackage.repository).toBeUndefined();
   });
@@ -154,7 +153,8 @@ describe('cross-platform desktop packaging', () => {
     expect(config).toContain('linux:');
     expect(config).toMatch(/linux:\r?\n\s+executableName: aion-mcp-gateway(?:\r?\n|$)/);
     expect(config).toContain('maintainer: AION MCP Gateway Project');
-    expect(config).toContain('artifactName: AION-MCP-Gateway-${version}-${env.LNWJUD_RUNTIME_ARCH}.${ext}');
+    expect(config).toContain('artifactName: AION-MCP-Gateway-${version}-${env.AION_RUNTIME_ARCH}.${ext}');
+    expect(config).not.toContain('artifactName: AION-MCP-Gateway-${version}-${env.LNWJUD_RUNTIME_ARCH}.${ext}');
     expect(config).toContain('target: dmg');
     expect(config).toContain('target: zip');
     expect(config).toContain('hardenedRuntime: true');
@@ -171,8 +171,9 @@ describe('cross-platform desktop packaging', () => {
     expect(config).toContain('to: runtime-tools');
     expect(config).toContain('from: build/tunnel-client');
     expect(config).toContain('to: tunnel-client');
-    expect(config).toContain('from: ../../.agents/skills/lnwjud-scheduled-continuation');
-    expect(config).toContain('to: agent-skills/lnwjud-scheduled-continuation');
+    expect(config).toContain('from: ../../.agents/skills/aion-scheduled-continuation');
+    expect(config).toContain('to: agent-skills/aion-scheduled-continuation');
+    await access(path.join(repositoryRoot, '.agents', 'skills', 'aion-scheduled-continuation', 'SKILL.md'));
     for (const skillName of ponytailSkillNames) {
       expect(config).toContain(`from: ../../.agents/skills/${skillName}`);
       expect(config).toContain(`to: agent-skills/${skillName}`);
@@ -185,7 +186,6 @@ describe('cross-platform desktop packaging', () => {
     expect(config).toContain('to: native-host/macos');
     expect(config).toContain('from: build/native-host/linux');
     expect(config).toContain('to: native-host/linux');
-    await access(path.join(repositoryRoot, '.agents', 'skills', 'lnwjud-scheduled-continuation', 'SKILL.md'));
     expect(desktopPackage.scripts?.['package:windows']).toContain('prepare-runtime-tools.mjs');
     expect(desktopPackage.scripts?.['package:windows']).toContain('prepare-tunnel-client.mjs');
     expect(desktopPackage.scripts?.['package:macos']).toContain('package-native.mjs macos');
@@ -198,7 +198,8 @@ describe('cross-platform desktop packaging', () => {
     expect(nativePackagingScript).toContain("['pnpm@10.15.0', '--filter', '@aion/desktop...', 'build']");
     expect(nativePackagingScript).toContain('build-macos-host.mjs');
     expect(nativePackagingScript).toContain('build-linux-host.mjs');
-    expect(nativePackagingScript).toContain('LNWJUD_RUNTIME_ARCH');
+    expect(nativePackagingScript).toContain('AION_RUNTIME_ARCH');
+    expect(nativePackagingScript).not.toContain('LNWJUD_RUNTIME_ARCH');
     expect(nativePackagingScript).toContain('must be built on its target operating system');
     expect(nativePackagingScript).toContain('`--${architecture}`');
     expect(nativePackagingScript).toContain("'--config.mac.identity=-'");
@@ -248,13 +249,15 @@ describe('cross-platform desktop packaging', () => {
     expect(windowBundle).not.toContain('webSecurity: false');
     expect(mainBundle).toMatch(/(?:const|let|var) APP_NAME\d*\s*=\s*["']AION MCP Gateway["']/);
     expect(mainBundle).toMatch(/app\.setName\((?:APP_NAME\d*|["']AION MCP Gateway["'])\)/);
-    expect(tunnelBundle).toContain('delete env.LNWJUD_DATA_PATH');
-    expect(tunnelBundle).toContain('delete env.LNWJUD_UNRESTRICTED');
+    expect(tunnelBundle).toContain('delete env.AION_DATA_PATH');
+    expect(tunnelBundle).toContain('delete env.AION_UNRESTRICTED');
+    expect(tunnelBundle).not.toContain('delete env.LNWJUD_DATA_PATH');
+    expect(tunnelBundle).not.toContain('delete env.LNWJUD_UNRESTRICTED');
     expect(mainBundle).toMatch(/setPath\(["']userData["']/);
   });
 
   it('targets Windows 10 OCR through the .NET 8 Windows TFM without the legacy SDK contracts package', async () => {
-    const ocrProject = await readFile(path.join(repositoryRoot, 'native', 'windows-ocr', 'windows-ocr.csproj'), 'utf8');
+    const ocrProject = await readFile(path.join(repositoryRoot, 'native', 'windows-ocr', 'aion-windows-ocr.csproj'), 'utf8');
     expect(ocrProject).toContain('<TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>');
     expect(ocrProject).not.toContain('Microsoft.Windows.SDK.Contracts');
     expect(ocrProject).not.toContain('10.0.28000');
@@ -303,6 +306,10 @@ describe('cross-platform desktop packaging', () => {
     expect(prepareTunnel).toContain('https://github.com/openai/tunnel-client/releases/download');
     expect(prepareTunnel).toContain('SHA256SUMS.txt');
     expect(prepareTunnel).toContain('verifyVersion(executable)');
+    expect(prepareTunnel.indexOf('await assertSupportedCosignVersion(cosignPath);'))
+      .toBeLessThan(prepareTunnel.indexOf('const checksumsText = await fetchText(checksumsUrl)'));
+    expect(prepareTunnel.indexOf('await verifyProvenance(provenancePath, archivePath, archiveName, expectedArchiveSha256)'))
+      .toBeLessThan(prepareTunnel.indexOf('await verifyVersion(executable)'));
     expect(prepareTunnel).toContain('--version does not match');
     expect(prepareTunnel).toContain('verify-blob-attestation');
     expect(prepareTunnel).toContain('certificate-oidc-issuer');

@@ -67,7 +67,7 @@ describe('automatic updater release gate', () => {
       if (scenario === 'missing native installation guard') {
         const mainPath = path.join(root, 'apps/desktop/src/main/main.ts');
         await writeFile(mainPath, (await readFile(mainPath, 'utf8'))
-          .replaceAll("if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready'", "if (currentUpdateStatus.phase !== 'ready'"));
+          .replaceAll("if (!isAionReleaseUpdateChannelEnabled() || !operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready'", "if (currentUpdateStatus.phase !== 'ready'"));
       }
       const verification = promisify(execFile)(process.execPath, [path.join(root, 'scripts/verify-manual-release-scope.mjs')], {
         cwd: root, windowsHide: true,
@@ -192,7 +192,7 @@ function fixture(platform: UpdatePlatform, arch: UpdateArchitecture): Acceptance
   const feedSha256 = 'c'.repeat(64);
   const certificateSha1 = 'd'.repeat(40);
   const priorInstallSha256 = 'e'.repeat(64);
-  const packageName = platform === 'win32' ? 'AION-MCP-Gateway-Setup-5.9.0.exe' : `lnwjud-5.9.0-${arch}.zip`;
+  const packageName = platform === 'win32' ? 'AION-MCP-Gateway-Setup-5.9.0.exe' : `AION-MCP-Gateway-5.9.0-${arch}.zip`;
   const feedName = platform === 'win32' ? 'latest.yml' : 'latest-mac.yml';
   const provenance = {
     schemaVersion: 1,

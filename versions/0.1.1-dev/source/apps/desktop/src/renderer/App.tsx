@@ -468,6 +468,10 @@ export function App(): ReactElement {
     let requestRevision: number | null = null;
     let requestAttempt: number | null = null;
     try {
+      if (updateStatus?.phase === 'available' && updateStatus.mode === 'manual') {
+        await window.aion.openManualUpdateRelease();
+        return;
+      }
       if (updateStatus?.canInstall === true) {
         updateInstallTransitionRef.current = true;
         const result = await window.aion.installUpdate();

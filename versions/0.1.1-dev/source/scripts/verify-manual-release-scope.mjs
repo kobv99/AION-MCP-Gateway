@@ -27,8 +27,8 @@ if (updateTrust.protocol !== 1
 }
 const main = await readFile(path.join(root, 'apps/desktop/src/main/main.ts'), 'utf8');
 if (!main.includes('function operatorUpdateInstallAvailable(): boolean {')
-  || !main.includes('autoUpdater.autoDownload = operatorUpdateInstallAvailable() &&')
-  || !main.includes("if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready'")
+  || !main.includes('autoUpdater.autoDownload = false;')
+  || !main.includes("if (!isAionReleaseUpdateChannelEnabled() || !operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready'")
   || !main.includes("if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'installing'")
   || !main.includes('autoUpdater.autoInstallOnAppQuit = false;')) {
   throw new Error('RELEASE_SCOPE_INVALID: Desktop must gate installation on a packaged operator confirmation and keep zero-click installation off');

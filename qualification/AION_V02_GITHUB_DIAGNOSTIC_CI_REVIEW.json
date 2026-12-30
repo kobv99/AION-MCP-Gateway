@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "status": "PREPARED_FOR_OWNER_APPROVAL",
+  "generatedAt": "2026-12-30T10:07:39.549Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "sourceManifestDocumentSha256": "c8db66affad83f1f7b473f78295afd7979a253e45dc2867c5241fa4970262807",
+  "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "sourcePathCount": 86,
+  "rootWorkflow": {
+    "path": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "priorFrozen86Sha256": "6d90debf293d5eb48462ac2bbece9852a9b73c247a1eb9ed9faabdfe9e8931d2",
+    "currentSha256": "600cde16443d08010f97237a51807c83a8c976c779b9c2fcd746dc25d0166974",
+    "currentBytes": 14223,
+    "patchPath": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_ROOT_WORKFLOW.patch",
+    "patchSha256": "82515a723b7b1ab822bd1cd9e0e880daf1af3aa22aefe05f74507f812e7eda67",
+    "fullReviewPatchPath": "qualification/AION_V02_GITHUB_DIAGNOSTIC_CI_COMPLETE_REVIEW.patch",
+    "fullReviewPatchSha256": "b319b5bd0e612acc05110fdfb177940e1afc55a4dce7004af536a985da346215",
+    "changes": [
+      "Add a reviewed non-privileged Desktop acceptance subset.",
+      "Add Containment Helper test build plus the reviewed inline-process and pipe-session cases.",
+      "Continue after environment and test-step failures so the diagnostic status step can record outcomes.",
+      "Write a qualification-status JSON containing NON-QUALIFIED when any required gate fails.",
+      "Upload the status record with the diagnostic artifact. Qualified artifact upload remains success-gated."
+    ]
+  },
+  "workflowSecurityReview": {
+    "trigger": "push only to candidate/v0.2-qualification with path filters",
+    "checkout": "exact github.sha, verifies HEAD and event SHA, persist-credentials false",
+    "runner": "GitHub-hosted windows-latest",
+    "permissions": {
+      "contents": "read"
+    },
+    "actionCount": 7,
+    "fullShaPinnedActionCount": 7,
+    "actionRefs": [
+      "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1",
+      "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab",
+      "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1",
+      "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+    ],
+    "productionSecretsReferenced": false,
+    "idTokenPermission": false,
+    "signing": false,
+    "releasePublication": false,
+    "deployment": false,
+    "devOrDefaultBranchChanged": false,
+    "artifactRetentionDays": 14,
+    "diagnosticArtifact": "Always uploaded after gate evaluation with status NON-QUALIFIED on any required-gate failure.",
+    "qualifiedArtifact": "Uploaded only when every required gate succeeds. No release promotion occurs."
+  },
+  "testCoverage": {
+    "desktopAcceptance": "Reviewed non-privileged subset only. The full acceptance script remains excluded because it invokes PowerShell with ExecutionPolicy Bypass and includes host-level paths.",
+    "containmentHelper": "Build ContainmentNativeTests and run inline-process-tests plus pipe-session-tests. Full harness remains outside this diagnostic job.",
+    "powerShellTrustTests": "Run on hosted Windows environment without changing the main host policy. Actual hosted result is pending CI.",
+    "lint": "Full lint runs as a required gate and retains all current diagnostics."
+  },
+  "ciRun": {
+    "executed": false,
+    "workflowRunId": null,
+    "exactCommitSha": null
+  },
+  "expectedArtifactFlow": [
+    "Checkout exact pushed commit SHA and verify HEAD.",
+    "Install lockfile dependencies and pinned Cosign in the ephemeral runner.",
+    "Run regression and native component jobs while recording individual outcomes.",
+    "Run Windows package command and generate unsigned V3 evidence only after package verification.",
+    "Write status record with source SHA and workflow run identity.",
+    "Upload diagnostic artifact with NON-QUALIFIED marker if any gate failed, or qualified non-signing artifact after all gates pass."
+  ],
+  "proposedBranchState": {
+    "branch": "candidate/v0.2-qualification",
+    "localBranchExists": false,
+    "currentCheckout": "detached at baseRevision",
+    "remoteBranchExists": false,
+    "remoteCheck": "Read-only GitHub branch search returned no matching branch.",
+    "branchCreated": false
+  },
+  "artifactProvenanceContract": {
+    "sourceFilesReviewed": [
+      "versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs",
+      "versions/0.1.1-dev/source/apps/desktop/scripts/verify-release-evidence.mjs"
+    ],
+    "sourceRevisionBinding": "Writer compares GITHUB_SHA with git rev-parse HEAD and records the source commit.",
+    "workflowRunBinding": "Writer records GITHUB_WORKFLOW, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, and GITHUB_REF.",
+    "artifactDigests": "Writer records installer and runtime SHA-256 values in PROVENANCE.json and SHA256SUMS.txt. Verifier checks the file digests and commit identity.",
+    "operationalEvidence": "STATIC_SOURCE_REVIEW_ONLY; no hosted build artifact or workflow run exists yet."
+  }
+}

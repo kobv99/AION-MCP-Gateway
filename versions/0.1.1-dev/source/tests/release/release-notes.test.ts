@@ -17,7 +17,7 @@ describe('standardized GitHub release notes', () => {
     ]);
     const { version: currentVersion } = JSON.parse(packageContents) as { version: string; };
     const versions = (markdown: string): string[] => Array.from(
-      markdown.matchAll(/^### (?:Historical: )?What's new in v([0-9.]+)$/gm),
+      markdown.matchAll(/^### (?:Historical: )?What's new in v([0-9A-Za-z.-]+)$/gm),
       (match) => match[1],
     );
 
@@ -25,7 +25,8 @@ describe('standardized GitHub release notes', () => {
     expect(versions(fullReadme)).toHaveLength(0);
     expect(versions(releaseHistory)).toContain(currentVersion);
     for (const version of [currentVersion, '5.8.3', '5.6.1', '4.52.0']) {
-      expect(extractCuratedHighlights(releaseHistory, `v${version}`, 'engasnm111/lnwjud')).not.toEqual([]);
+      const repository = version === currentVersion ? 'kobv99/AION-MCP-Gateway' : 'engasnm111/lnwjud';
+      expect(extractCuratedHighlights(releaseHistory, `v${version}`, repository)).not.toEqual([]);
     }
   });
 

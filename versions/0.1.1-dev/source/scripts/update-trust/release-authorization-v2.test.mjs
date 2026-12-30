@@ -125,8 +125,10 @@ test('signature, key role, revocation, source, target and root time are checked'
   assert.throws(() => authenticateAuthorizationV2(Buffer.from(JSON.stringify(signed)), f.policy, now, 'baseline'), /RELEASE_KEY_UNTRUSTED/);
   const revoked = globalThis.structuredClone(f.policy); revoked.roots[0].revoked = true;
   assert.throws(() => authenticateAuthorizationV2(f.envelope(f.payload), revoked, now, 'baseline'), /RELEASE_KEY_UNTRUSTED/);
-  const noRecovery = globalThis.structuredClone(f.policy); noRecovery.roots[0].roles = ['release'];
-  assert.throws(() => authenticateAuthorizationV2(f.envelope(f.payload), noRecovery, now, 'baseline'), /RELEASE_KEY_UNTRUSTED/);
+  const releaseOnly = globalThis.structuredClone(f.policy); releaseOnly.roots[0].roles = ['release'];
+  assert.doesNotThrow(() => authenticateAuthorizationV2(f.envelope(f.payload), releaseOnly, now, 'baseline'));
+  const recoveryOnly = globalThis.structuredClone(f.policy); recoveryOnly.roots[0].roles = ['recovery'];
+  assert.throws(() => authenticateAuthorizationV2(f.envelope(f.payload), recoveryOnly, now, 'baseline'), /RELEASE_KEY_UNTRUSTED/);
   const source = globalThis.structuredClone(f.payload); source.release.source.workflow = '.github/workflows/other.yml';
   assert.throws(() => authenticateAuthorizationV2(f.envelope(source), f.policy, now, 'baseline'), /RELEASE_SOURCE_UNTRUSTED/);
   const target = globalThis.structuredClone(f.payload); target.release.platform = 'darwin';

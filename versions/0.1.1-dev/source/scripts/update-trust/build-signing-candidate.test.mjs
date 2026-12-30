@@ -66,7 +66,7 @@ async function signedPredecessor(root, change = () => undefined) {
   const previousArtifact = Buffer.from('authenticated preexisting Windows setup');
   const previousProvenance = Buffer.from('authenticated preexisting release evidence');
   const release = {
-    product: 'aion-mcp-gateway', releaseId: 'lnwjud-5.9.0-100', channel: 'stable',
+    product: 'lnwjud', releaseId: 'lnwjud-5.9.0-100', channel: 'stable',
     platform: 'win32', architecture: 'x64', distribution: 'windows-nsis',
     version: '5.9.0', releaseSequence: '100',
     source: { repository: 'https://github.com/engasnm111/lnwjud', commit: sha,
@@ -167,6 +167,10 @@ test('builds a real-file-bound unsigned baseline bundle with the exact manifest 
       builderDigest: 'b'.repeat(40), buildConfigUri: 'https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/main',
       buildConfigDigestRule: 'source-commit', issuer: 'https://token.actions.githubusercontent.com', runnerEnvironment: 'github-hosted' }];
     policy.verifier = { filename: 'gh.exe', version: '2.102.0', sha256: 'c'.repeat(64) };
+    const testAuthority = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'der', type: 'spki' });
+    policy.roots = [{ keyId: 'candidate-test-only', algorithm: 'ecdsa-p256-sha256-p1363',
+      spkiBase64: testAuthority.toString('base64'), spkiSha256: hash(testAuthority), roles: ['release'],
+      notBefore: '1700000000', expiresAt: '1900000000', revoked: false, allowHistoricalRecovery: false }];
     const policyBytes = Buffer.from(JSON.stringify(policy));
     const result = await prepareBaselineSigningBundle({ workspace: root, context, policyBytes, observedTime: 1800000000 });
     assert.equal(result.kind, 'unsigned-baseline-data-only');
@@ -175,7 +179,7 @@ test('builds a real-file-bound unsigned baseline bundle with the exact manifest 
     const candidateBytes = await readFile(path.join(folder, 'files/candidate/CANDIDATE.json'));
     const candidate = JSON.parse(candidateBytes.toString('utf8'));
     const inspected = inspectManifestCandidate(await readFile(path.join(folder, 'manifest.json')),
-      candidateBytes, policyBytes, 1800000000n, 'lnwjud-update-release-2026-11');
+      candidateBytes, policyBytes, 1800000000n, 'candidate-test-only');
     assert.equal(inspected.payload.release.releaseId, candidate.release.releaseId);
     assert.equal(manifest.purpose, 'baseline');
     assert.equal(manifest.verification.runId, context.runId);

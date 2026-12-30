@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T09:16:55.000Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "sourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "candidateCommit": null,
+  "artifacts": [
+    {
+      "name": "Windows OCR component publish",
+      "path": "versions/0.1.1-dev/source/native/windows-ocr/bin/aion-windows-ocr.exe",
+      "status": "BUILT_CANDIDATE_COMPONENT",
+      "sizeBytes": 145243692,
+      "sha256": "ed7bf098c9b065280bebba72c1c4e02ff65ef684b4c63f6cfbc1289f502821a7",
+      "releaseArtifact": false,
+      "signed": false,
+      "runtimeQualified": false,
+      "notes": "Unpackaged probe reports package_identity_required. Compilation evidence only."
+    },
+    {
+      "name": "NSIS bootstrap installer",
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Setup-*.exe",
+      "status": "NOT_PRODUCED",
+      "sizeBytes": null,
+      "sha256": null,
+      "reason": "Cosign preflight stopped because cosign is absent."
+    },
+    {
+      "name": "Portable Windows artifact",
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Portable-*.exe",
+      "status": "NOT_PRODUCED",
+      "sizeBytes": null,
+      "sha256": null,
+      "reason": "Windows packaging did not reach artifact creation."
+    },
+    {
+      "name": "Service-compatible transactional ZIP",
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Update-*-win32-x64.zip",
+      "status": "NOT_PRODUCED",
+      "sizeBytes": null,
+      "sha256": null,
+      "reason": "Windows packaging did not reach artifact creation."
+    },
+    {
+      "name": "Unsigned V3 receipt payload",
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-RELEASE-V3.payload.ci-unsigned.*.json",
+      "status": "NOT_PRODUCED",
+      "sizeBytes": null,
+      "sha256": null,
+      "reason": "No package was built or bound to a receipt."
+    },
+    {
+      "name": "Artifact inventory, checksum file, and provenance record",
+      "path": "versions/0.1.1-dev/source/apps/desktop/dist/installers/{SHA256SUMS.txt,PROVENANCE.json}",
+      "status": "NOT_PRODUCED",
+      "sizeBytes": null,
+      "sha256": null,
+      "reason": "The installer directory is absent."
+    }
+  ],
+  "productionSigningUsed": false,
+  "published": false,
+  "promotable": false
+}

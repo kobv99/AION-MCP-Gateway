@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30T09:16:55.000Z",
+  "baseRevision": "ac963cdd271a71c0ec7476e4c06d0ee5c89a657b",
+  "finalCandidateSourceOverlaySha256": "06fb194dcb0045c1ecccf6abbc46a16232f91e96a61d6fe55c28fa143110db1d",
+  "historicalFailureMatrix": {
+    "path": "qualification/AION_V02_RELEASE_FAILURE_MATRIX.json",
+    "rows": 58,
+    "retestSummary": {
+      "pass": 56,
+      "blockedEnvironment": 2
+    },
+    "preserved": true
+  },
+  "rows": [
+    {
+      "id": "STAB-PACKAGING",
+      "testName": "test:packaging",
+      "expectedResult": "Package contract regressions pass, with only explicitly skipped platform cases.",
+      "priorCandidateActual": "99 passed, 6 failed, 2 skipped of 107.",
+      "actualResult": "105 passed, 0 failed, 2 skipped of 107 across 12 files.",
+      "rootCauseCategory": "Test fixture and stale product-contract expectations",
+      "rootCause": "Existing fixtures used stale product identity, environment names, launcher paths, release-note conventions, and order-sensitive file assumptions.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "The corrected fixture suite passes without changing package security gates.",
+      "remediation": "Updated assertions to the current AION contract and made inventory checks order-independent. Added checks for Cosign preflight and provenance-before-execution ordering.",
+      "retestResult": "PASS"
+    },
+    {
+      "id": "STAB-RELEASE-GATE",
+      "testName": "test:release-gate",
+      "expectedResult": "All 71 release-gate assertions pass.",
+      "priorCandidateActual": "61 passed, 10 failed of 71.",
+      "actualResult": "71 passed, 0 failed across 5 files.",
+      "rootCauseCategory": "Test fixture and current release identity mismatch",
+      "rootCause": "Release fixtures and documentation assertions still described historical product or repository values and rejected current prerelease metadata.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "Current AION release identity and prerelease values satisfy the preserved gates.",
+      "remediation": "Aligned test fixtures and release documentation checks with current AION identity while retaining historical upstream attribution.",
+      "retestResult": "PASS"
+    },
+    {
+      "id": "STAB-VERSION",
+      "testName": "test:version",
+      "expectedResult": "Version-contract assertions pass; platform-inapplicable cases remain skipped.",
+      "priorCandidateActual": "3 passed, 2 failed, 18 skipped of 23.",
+      "actualResult": "5 passed, 0 failed, 18 skipped of 23.",
+      "rootCauseCategory": "Documentation fixture mismatch",
+      "rootCause": "The repository's current published prerelease and README version statements did not match stale assertions.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "The source version contract passes. Existing historical upstream documents remain unchanged as historical references.",
+      "remediation": "Updated current-version documentation and made hygiene checks distinguish current AION release material from historical upstream documents.",
+      "retestResult": "PASS"
+    },
+    {
+      "id": "STAB-RELEASE-TRUST-PS-01",
+      "testName": "pinned verifier provisioning retries transport timeouts but refuses other download errors",
+      "testLocation": "scripts/update-trust/pinned-verifier.test.mjs:18",
+      "expectedResult": "The generated PowerShell script reaches the mocked Invoke-WebRequest and asserts bounded retry counts and refusal behavior.",
+      "priorCandidateActual": "The fixture was blocked before mocked network execution.",
+      "actualResult": "Node test runner exits nonzero. attempts=0 and apiAttempts=0 because PowerShell rejects invocation of the repository .ps1 script under the host policy.",
+      "rootCauseCategory": "Environment-dependent PowerShell execution policy",
+      "rootCause": "The .ps1 invocation is rejected before the test's mocked network function executes. No external network request occurs.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "BLOCKED before mock execution; implementation assertions remain intact.",
+      "remediation": "Rerun on a dedicated Windows CI or lab environment whose approved PowerShell policy permits the reviewed test script. Do not change host policy or invoke a policy-bypass mode.",
+      "retestResult": "BLOCKED_ENVIRONMENT"
+    },
+    {
+      "id": "STAB-RELEASE-TRUST-PS-02",
+      "testName": "Windows CI ripgrep pinned fallback handles CDN 502, refuses 403 and rejects corrupt archives",
+      "testLocation": "scripts/update-trust/pinned-verifier.test.mjs:63",
+      "expectedResult": "The generated PowerShell fixture reaches the mocked Invoke-WebRequest and checks retries, refusal, and corrupt archive handling.",
+      "priorCandidateActual": "The fixture was blocked before mocked network execution.",
+      "actualResult": "Node test runner exits nonzero. attempts=0 and apiAttempts=0 before the mocked function runs.",
+      "rootCauseCategory": "Environment-dependent PowerShell execution policy",
+      "rootCause": "The PowerShell script invocation is refused by host policy. No external network request occurs.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "BLOCKED before mock execution; no test assertion was removed or weakened.",
+      "remediation": "Rerun on a dedicated Windows CI or lab environment with an approved execution policy for the reviewed script. Do not change host policy or bypass it.",
+      "retestResult": "BLOCKED_ENVIRONMENT"
+    },
+    {
+      "id": "STAB-INTEGRATION-SERVICE",
+      "testName": "cross-workspace native ProcessService writer lifetime",
+      "testLocation": "tests/integration/process-writer-admission.test.ts:46",
+      "expectedResult": "Candidate ProcessService starts an isolated writer fixture, then a second workspace import is blocked until the descendant exits.",
+      "priorCandidateActual": "The prior local integration subset included a failure in the service endpoint path.",
+      "actualResult": "Full test:integration run had 2 files pass and this test fail at startup with CONFLICT, Windows containment service could not register the writer.",
+      "rootCauseCategory": "Installed-service environment and package mismatch",
+      "rootCause": "The test reaches the Windows containment service registration path, but the installed service is not a candidate-compatible disposable service.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "The service-dependent path is blocked. The isolated synthetic integration subset passes 43 assertions.",
+      "remediation": "Run this test only in a disposable Windows environment with the matching Candidate containment service. Do not change or reuse the installed service on the development host.",
+      "retestResult": "BLOCKED_OPERATIONAL_ENVIRONMENT"
+    },
+    {
+      "id": "STAB-DESKTOP-ACCEPTANCE",
+      "testName": "test:acceptance",
+      "expectedResult": "The full 40-test Desktop acceptance suite passes on the final overlay.",
+      "priorCandidateActual": "35 passed, 5 failed on a prior overlay.",
+      "actualResult": "Full suite was not rerun. A reviewed safe subset covering production IPC mocks, tunnel continuity, tool-catalog continuity, and tunnel diagnostics passed 28/28. Other suite members include PowerShell policy-bypass invocation and native all-users service paths.",
+      "rootCauseCategory": "Mixed environment and operational test scope",
+      "rootCause": "The complete suite cannot be run on this host while honoring the no-policy-bypass and no-installed-service-test constraints.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "Safe synthetic acceptance subset passes; full acceptance status remains unverified.",
+      "remediation": "Run the remaining acceptance tests in approved Candidate-only Windows CI or disposable environment, without changing the installed service.",
+      "retestResult": "BLOCKED_FULL_SUITE_NOT_RUN"
+    },
+    {
+      "id": "STAB-LINT",
+      "testName": "Full workspace ESLint gate",
+      "expectedResult": "No lint errors for Stable Release qualification.",
+      "priorCandidateActual": "294 baseline diagnostics, including 265 no-undef.",
+      "actualResult": "61 errors across 22 files: no-undef 40, no-unused-vars 13, explicit-function-return-type 4, no-empty 4. All 51 changed JS/TS source files pass targeted ESLint.",
+      "rootCauseCategory": "Baseline source debt plus ESLint language-scope mismatch",
+      "rootCause": "Scoped Node ESM/CommonJS globals corrected the configuration mismatch. Remaining diagnostics are outside changed Candidate source files and include unresolved references, unused variables, empty blocks, and missing return types.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "Targeted Candidate lint passes; full lint gate remains failed.",
+      "remediation": "Keep Stable Release lint gate closed. Review remaining baseline files in a separate lint cleanup patch; do not add broad globals, disables, or ignore patterns.",
+      "retestResult": "FAIL_BASELINE_BLOCKER"
+    },
+    {
+      "id": "STAB-WINDOWS-PACKAGING",
+      "testName": "package:windows",
+      "expectedResult": "Build NSIS Bootstrap Installer, Portable artifact, service-compatible transactional ZIP, and provenance evidence.",
+      "priorCandidateActual": "Packaging was blocked by unverified local Cosign and tunnel provenance toolchain.",
+      "actualResult": "Command was attempted and stopped at the preflight before network or extraction: Cosign >= 3.1.3 required, spawn cosign ENOENT. No installer, ZIP, unsigned receipt, or package inventory exists.",
+      "rootCauseCategory": "Missing verified packaging toolchain",
+      "rootCause": "Cosign is absent from PATH. The reviewed script correctly checks the minimum version before network access or execution of the tunnel client.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "Fail-closed before download; no unverified dependency was executed.",
+      "remediation": "Use the Candidate-only GitHub hosted workflow with pinned Cosign installer v3.1.5 and recorded binary SHA-256, or obtain separate owner approval for an isolated Candidate tool install.",
+      "retestResult": "BLOCKED_TOOLCHAIN"
+    },
+    {
+      "id": "STAB-OCR-RUNTIME",
+      "testName": "Windows OCR component publish and runtime probe",
+      "expectedResult": "Compilation is verified separately from package identity-dependent runtime availability.",
+      "priorCandidateActual": "The earlier failure was attributed to a missing OCR project path.",
+      "actualResult": "dotnet publish succeeds. Unpackaged probe exits 0 with available=false, ready=false, package_identity=false, reason=package_identity_required.",
+      "rootCauseCategory": "Incorrect test path plus package-identity runtime requirement",
+      "rootCause": "The source project exists at native/windows-ocr/aion-windows-ocr.csproj. The missing path was a stale assertion. Runtime readiness requires Windows package identity.",
+      "baseRevisionBehavior": "NOT_RERUN_IN_STABILIZATION",
+      "candidateBehavior": "Compilation PASS; package identity and OCR runtime capability remain unqualified.",
+      "remediation": "Retain the correct project reference. Qualify the packaged OCR runtime only in a disposable Windows environment that supplies the expected package identity.",
+      "retestResult": "COMPILE_PASS_RUNTIME_BLOCKED"
+    }
+  ],
+  "securityPreservation": {
+    "productionTrustRootChanged": false,
+    "legacyV1V2IdentityChanged": false,
+    "signatureVerificationReduced": false,
+    "stableReleaseGateReduced": false,
+    "installedRuntimeChanged": false,
+    "fullBypassChanged": false,
+    "productionExecutionGateEnabled": false,
+    "desktopCoordinatorIntegrationEnabled": false
+  }
+}

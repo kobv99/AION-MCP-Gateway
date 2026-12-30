@@ -23,7 +23,7 @@ internal static class ReleaseMetadataTests
         ["protocol"] = 1, ["product"] = "aion-mcp-gateway", ["policyRevision"] = 1, ["releaseId"] = "release-" + version,
         ["channel"] = "stable", ["platform"] = platform, ["architecture"] = architecture, ["distribution"] = distribution,
         ["version"] = version, ["releaseSequence"] = Wire.Decimal(sequence), ["issuedAt"] = Wire.Decimal(issued), ["notBefore"] = Wire.Decimal(issued), ["expiresAt"] = Wire.Decimal(expires),
-        ["source"] = new JsonObject { ["repository"] = "https://github.com/engasnm111/lnwjud", ["commit"] = new string('a', 40), ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main", ["runId"] = "123", ["runAttempt"] = "1" },
+        ["source"] = new JsonObject { ["repository"] = "https://github.com/kobv99/AION-MCP-Gateway", ["commit"] = new string('a', 40), ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main", ["runId"] = "123", ["runAttempt"] = "1" },
         ["buildEvidence"] = new JsonObject { ["kind"] = "github-artifact-attestation-v1", ["artifactAttestationSha256"] = Digest('1'), ["provenanceAttestationSha256"] = Digest('2'), ["sourceTree"] = "clean" },
         ["artifact"] = Identity(version, artifact, platform, architecture), ["provenance"] = Provenance(provenance),
         ["previous"] = new JsonObject { ["version"] = previousVersion, ["releaseSequence"] = Wire.Decimal(previousSequence), ["envelopeSha256"] = previousEnvelope, ["artifact"] = Identity(previousVersion, previousArtifact, platform, architecture), ["provenance"] = Provenance(previousProvenance) },
@@ -52,9 +52,9 @@ internal static class ReleaseMetadataTests
                 ["protocol"] = 1, ["revision"] = 1,
                 ["roots"] = new JsonArray(new JsonObject { ["keyId"] = "test-only", ["algorithm"] = "ecdsa-p256-sha256-p1363", ["spkiBase64"] = Convert.ToBase64String(spki), ["spkiSha256"] = ReleaseTrustPolicy.Hash(spki),
                     ["roles"] = new JsonArray("release", "recovery"), ["notBefore"] = "0", ["expiresAt"] = Wire.Decimal(Now + 1_000_000), ["revoked"] = false, ["allowHistoricalRecovery"] = true }),
-                ["authorities"] = new JsonArray(new JsonObject { ["repository"] = "https://github.com/engasnm111/lnwjud", ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main",
-                    ["builderWorkflowUri"] = "https://github.com/engasnm111/lnwjud/.github/workflows/trusted.yml@" + new string('a', 40), ["builderDigest"] = new string('a', 40),
-                    ["buildConfigUri"] = "https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/main", ["buildConfigDigestRule"] = "source-commit",
+                ["authorities"] = new JsonArray(new JsonObject { ["repository"] = "https://github.com/kobv99/AION-MCP-Gateway", ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main",
+                    ["builderWorkflowUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/trusted.yml@" + new string('a', 40), ["builderDigest"] = new string('a', 40),
+                    ["buildConfigUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/ci.yml@refs/heads/main", ["buildConfigDigestRule"] = "source-commit",
                     ["issuer"] = "https://token.actions.githubusercontent.com", ["runnerEnvironment"] = "github-hosted" }),
                 ["verifier"] = new JsonObject { ["version"] = "2.102.0", ["sha256"] = Digest('6'), ["filename"] = "gh.exe" },
                 ["limits"] = new JsonObject { ["maximumValiditySeconds"] = "86400", ["maximumFutureSkewSeconds"] = "300", ["maximumPackageBytes"] = "2147483648", ["maximumProvenanceBytes"] = "1048576" }
@@ -82,13 +82,13 @@ internal static class ReleaseMetadataTests
         assertions = 0;
         using var fixture = new Fixture();
         var embeddedTrust = ReleaseTrustPolicy.Embedded();
-        var pinnedRoot = embeddedTrust.Roots.Single(root => root.KeyId == "lnwjud-update-release-2026-11");
-        Check(ReleaseTrustPolicy.Hash(pinnedRoot.Spki) == "23991c089a1c5bd441566b8381b4196e570c80ccfe5c174db555f67595c61ee9", "embedded root matches protected public-key discovery");
-        Check(pinnedRoot.Roles.Contains("release") && pinnedRoot.Roles.Contains("recovery") && !pinnedRoot.Revoked,
-            "embedded bootstrap root carries both authorization roles required by native verifiers");
-        Check(pinnedRoot.AllowHistoricalRecovery, "embedded root permits expired predecessor validation without extending candidate validity");
-        Check(embeddedTrust.Configured && embeddedTrust.Sources.Count == 1 && embeddedTrust.Verifier is { Filename: "gh.exe", Version: "2.103.3", Sha256: "d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd" },
-            "production update trust combines the pinned root, immutable source authority and exact verifier");
+        var pinnedRoot = embeddedTrust.Roots.Single(root => root.KeyId == "aion-update-release-2026-12");
+        Check(ReleaseTrustPolicy.Hash(pinnedRoot.Spki) == "c67a75385e05afc95ec9e5d4f9ece79e7030029aa123b3753520a94474ea5720", "embedded root matches the currently pinned AION public key");
+        Check(pinnedRoot.Roles.Contains("release") && !pinnedRoot.Revoked,
+            "embedded AION root carries the release role and is not revoked");
+        Check(!pinnedRoot.AllowHistoricalRecovery, "current AION root does not grant historical recovery");
+        Check(!embeddedTrust.Configured && embeddedTrust.Sources.Count == 0 && embeddedTrust.Verifier is { Filename: "gh.exe", Version: "2.103.3", Sha256: "d303d8ac3f5e9438bf7c977b64dd6425513eae46218f8881d30694f28c1d0dfd" },
+            "production trust pins the AION root and verifier while leaving source authority unenrolled");
         foreach (var mutation in new Action<JsonObject>[] {
             p => p["authorities"]!.AsArray().Add(p["authorities"]![0]!.DeepClone()),
             p => p["authorities"]![0]!["builderDigest"] = "not-a-digest",
@@ -107,8 +107,8 @@ internal static class ReleaseMetadataTests
         Check(metadata.HistoricalPreviousEligibilityOnly && metadata.Receipt.ExpectedGeneration == 4 && metadata.Receipt.ExpectedRevision == 6, "metadata receipt bound to snapshot with recovery eligibility only");
         var before = fixture.Snapshot.Digest;
         _ = fixture.Verify(); Check(fixture.Snapshot.Digest == before, "verification never mutates trust floor");
-        Check(fixture.Verify(policy: embeddedTrust) is ReleaseMetadataVerification.Refused { Reason: not "RELEASE_TRUST_UNCONFIGURED" },
-            "configured production trust rejects metadata signed by an unrelated fixture key");
+        Check(fixture.Verify(policy: embeddedTrust) is ReleaseMetadataVerification.Refused { Reason: "RELEASE_TRUST_UNCONFIGURED" },
+            "unconfigured production trust refuses even a valid disposable fixture envelope");
         var unconfigured = (JsonObject)fixture.Policy.DeepClone(); unconfigured["authorities"] = new JsonArray();
         Check(EnrollmentPreflight.VerifyPackage("not-an-absolute-path", ReleaseTrustPolicy.Parse(Wire.Encode(unconfigured)), Schema, fixture.Time)
             is EnrollmentPreflightResult.Refused { Reason: "RELEASE_TRUST_UNCONFIGURED" }, "enrollment preflight refuses empty policy before opening a package");
@@ -326,7 +326,9 @@ internal static class ReleaseMetadataTests
         Check(fixture.Verify(fixture.SignBytes(Wire.Encode(fixture.Offer), "wrong-domain\0")) is ReleaseMetadataVerification.Refused, "domain separation");
         Check(fixture.Verify(fixture.SignBytes(Wire.Encode(fixture.Offer), format: DSASignatureFormat.Rfc3279DerSequence)) is ReleaseMetadataVerification.Refused, "DER signature refused");
         Check(fixture.Verify(Encoding.UTF8.GetBytes("{\"protocol\":1,\"protocol\":1}")) is ReleaseMetadataVerification.Refused, "duplicate outer key");
-        var duplicate = fixture.Offer.ToJsonString().Replace("\"product\":\"lnwjud\"", "\"product\":\"lnwjud\",\"pr\\u006fduct\":\"lnwjud\"");
+        var product = fixture.Offer["product"]!.GetValue<string>();
+        var duplicate = fixture.Offer.ToJsonString().Replace($"\"product\":\"{product}\"",
+            $"\"product\":\"{product}\",\"pr\\u006fduct\":\"{product}\"", StringComparison.Ordinal);
         Check(fixture.Verify(fixture.SignBytes(Encoding.UTF8.GetBytes(duplicate))) is ReleaseMetadataVerification.Refused, "escaped duplicate payload key");
         Check(fixture.Verify(fixture.SignBytes(new byte[] { 0xff })) is ReleaseMetadataVerification.Refused, "invalid UTF8");
         Check(fixture.Verify(fixture.SignBytes(Encoding.UTF8.GetPreamble().Concat(Wire.Encode(fixture.Offer)).ToArray())) is ReleaseMetadataVerification.Refused, "payload BOM");
@@ -341,7 +343,7 @@ internal static class ReleaseMetadataTests
             node => node["roots"]![0]!["roles"] = new JsonArray("release"), node => node["roots"]![0]!["notBefore"] = Wire.Decimal(Now + 1),
             node => node["roots"]![0]!["expiresAt"] = Wire.Decimal(Now), node => {
                 node["authorities"]![0]!["ref"] = "refs/heads/dev";
-                node["authorities"]![0]!["buildConfigUri"] = "https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/dev";
+                node["authorities"]![0]!["buildConfigUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/ci.yml@refs/heads/dev";
             }
         })
         {

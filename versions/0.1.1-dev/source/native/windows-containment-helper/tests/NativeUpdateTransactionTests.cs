@@ -21,6 +21,7 @@ internal static class NativeUpdateTransactionTests
 
     internal static void Run()
     {
+        _ = AionUpdateAuthorityContractTests.Run();
         var root = Path.Combine(Path.GetTempPath(), "lnwjud-native-update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try { Payload(root); Profile(root); Health(root); ColdRecovery(root); }

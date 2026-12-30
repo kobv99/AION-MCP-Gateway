@@ -37,7 +37,8 @@ describe('target-native Secure Tunnel packaged stdio layout', () => {
     const launcher = await readFile(path.join(desktopRoot, 'build', 'aion-mcp-stdio.cmd'), 'utf8');
     expect(launcher).toContain('set "BASE=%~dp0"');
     expect(launcher).toContain('set "APP=%BASE%aion-mcp-gateway.exe"');
-    expect(launcher).toContain('"%APP%" --mcp-stdio %*');
+    expect(launcher).toContain('set "ELECTRON_RUN_AS_NODE=1"');
+    expect(launcher).toContain('"%APP%" "%BASE%aion-mcp-stdio-bridge.cjs" %*');
     expect(launcher).not.toContain('NODE_EXE');
     expect(launcher).not.toContain('aion-mcp-stdio.cjs');
     expect(launcher).not.toContain('powershell');
@@ -49,9 +50,9 @@ describe('target-native Secure Tunnel packaged stdio layout', () => {
     expect(launcher).toContain('#!/bin/sh');
     expect(launcher).toContain('exec "$APP" --mcp-stdio "$@"');
     expect(launcher).toContain('AION MCP Gateway.app/Contents/MacOS/aion-mcp-gateway');
-    expect(launcher).toContain('$BASE/MacOS/lnwjud');
-    expect(launcher).toContain('$BASE/../MacOS/lnwjud');
-    expect(launcher).toContain('../lib/lnwjud/lnwjud');
+    expect(launcher).toContain('$BASE/MacOS/aion-mcp-gateway');
+    expect(launcher).toContain('$BASE/../MacOS/aion-mcp-gateway');
+    expect(launcher).toContain('../lib/aion-mcp-gateway/aion-mcp-gateway');
     expect(launcher).not.toContain('node ');
     await access(launcherPath);
   });

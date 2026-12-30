@@ -66,7 +66,7 @@ function releaseCandidate(provenance, ctx, identities, observedTime, predecessor
   const candidate = {
     protocol: 2, policyRevision: 1, kind: predecessor ? 'update' : 'baseline',
     release: {
-      product: 'aion-mcp-gateway', releaseId: `lnwjud-${provenance.version}-${ctx.runId}`,
+      product: 'lnwjud', releaseId: `AION-MCP-Gateway-${provenance.version}-${ctx.runId}`,
       channel: 'stable', platform: 'win32', architecture: 'x64', distribution: 'windows-nsis',
       version: provenance.version, releaseSequence: ctx.runId,
       source: { repository: 'https://github.com/engasnm111/lnwjud', commit: ctx.commit,

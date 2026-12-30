@@ -92,8 +92,24 @@ internal sealed class UpdateWorkerCore : IDisposable
         {
             var file = io.Read("journal.json");
             if (file is not null) current = Journal.Decode(file.Bytes, installationId);
-            if (command.Name == "capabilities") return Reply(command.RequestId, current, new JsonObject
-            { ["kind"] = "capabilities", ["platform"] = "windows", ["architecture"] = "x64", ["automaticInstallation"] = "unavailable", ["reason"] = "TRANSACTION_BOOTSTRAP_ONLY" });
+            if (command.Name == "capabilities")
+            {
+                var negotiation = AionV3ServiceAdmission.Negotiate(ReleaseTrustPolicy.Embedded());
+                var result = new JsonObject
+                {
+                    ["kind"] = "capabilities",
+                    ["platform"] = "windows",
+                    ["architecture"] = "x64",
+                    ["bridgeProtocol"] = AionUpdateAuthorityContract.BridgeProtocol,
+                    ["workerProtocol"] = AionUpdateAuthorityContract.WorkerProtocol,
+                    ["serviceProtocol"] = AionUpdateAuthorityContract.ServiceProtocol,
+                    ["authorizationProtocol"] = AionUpdateAuthorityContract.AuthorizationProtocolV3,
+                    ["automaticInstallation"] = "unavailable",
+                    ["reason"] = "TRANSACTION_BOOTSTRAP_ONLY",
+                };
+                foreach (var item in negotiation.Encode()) result[item.Key] = item.Value?.DeepClone();
+                return Reply(command.RequestId, current, result);
+            }
             var transactionStage = io.Read("transaction.pending.json");
             var selectionStage = io.Read("active-slot.pending.json");
             if (transactionStage is not null || selectionStage is not null)

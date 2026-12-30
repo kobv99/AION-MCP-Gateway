@@ -68,6 +68,12 @@ describe('titlebar update notification', () => {
     intent.cancel();
   });
 
+  it('does not turn a manual release handoff into an in-app download request', () => {
+    const intent = new OperatorUpdateIntent();
+    expect(intent.start()).toBe(true);
+    expect(intent.onStatus({ phase: 'available', mode: 'manual' })).toBe('none');
+  });
+
   it('allows a fresh user-initiated check after an unavailable native download declines the offered update', () => {
     const intent = new OperatorUpdateIntent();
     expect(intent.start()).toBe(true);
@@ -103,20 +109,31 @@ describe('titlebar update notification', () => {
     expect(intent.isCurrentAttempt(attempt)).toBe(false);
   });
 
-  it('gates in-app installation on a packaged operator confirmation while zero-click stays off', async () => {
+  it('requires native transaction authority for in-app installation and keeps the manual release route separate', async () => {
     const main = await readFile(path.resolve(import.meta.dirname, '../src/main/main.ts'), 'utf8');
+    const authorityContract = await readFile(path.resolve(import.meta.dirname, '../src/main/update-authority-contract.ts'), 'utf8');
+    const workerReadme = await readFile(path.resolve(import.meta.dirname, '../../../native/update-worker/README.md'), 'utf8');
     expect(main).not.toContain('MANUAL_RELEASE_ONLY');
-    // The native zero-click authority is still probed and logged, but it can never
-    // stand in for the operator-confirmed install path.
     expect(main).toContain('verifiedAutomaticUpdateAuthority = hasVerifiedAutomaticUpdateAuthority(authority)');
     expect(main).toContain('function operatorUpdateInstallAvailable(): boolean {');
-    expect(main).toContain('autoUpdater.autoDownload = operatorUpdateInstallAvailable() && desktopUserSettings.updateAutoDownload');
-    expect(main).toContain('autoUpdater.autoDownload = operatorUpdateInstallAvailable() && settings.updateAutoDownload');
+    expect(main).toContain("&& (process.platform !== 'win32' || verifiedAutomaticUpdateAuthority);");
+    expect(main).toContain('autoUpdater.autoDownload = false;');
     expect(main).toContain('autoUpdater.autoInstallOnAppQuit = false;');
     expect(main).toContain("if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'ready'");
     expect(main).toContain("if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'installing'");
     expect(main).toContain('const accepted = await consent.requestInstall();');
     expect(main).toContain("return patchUpdateStatus({ phase: 'unavailable', message: messages.updaterUnavailableTransactionAuthority, canInstall: false });");
+    expect(main).toContain('if (!manualReleaseAvailable && operatorUpdateInstallAvailable() && desktopUserSettings.updateAutoDownload)');
+    expect(main).toContain('openManualUpdateRelease()');
+    expect(main).toContain('encodeURIComponent(release.tag)');
+    expect(main).toContain('https://github.com/kobv99/AION-MCP-Gateway/releases/tag/');
+    expect(main).toContain('messages.updaterManualReleaseDetail');
+    expect(main).toContain("if (currentUpdateStatus.phase === 'available' && currentUpdateStatus.mode === 'manual') {");
+    expect(main).toContain('void openManualUpdateRelease().catch((error: unknown) => {');
+    expect(authorityContract).toContain("return input.nativeAuthorityAvailable ? 'transactional' : 'manual-release';");
+    expect(workerReadme).toContain('Windows in-app transactional installation is therefore disabled when this authority is unavailable.');
+    expect(workerReadme).toContain('That route does not download or install a package and does not claim automatic rollback.');
+    expect(workerReadme).toContain('Manual navigation is not a fallback for a failed or uncertain transaction.');
     expect(main).toContain('autoUpdater.checkForUpdates()');
     const downloadedHandler = main.slice(main.indexOf("autoUpdater.on('update-downloaded', async (info) => {"), main.indexOf("autoUpdater.on('error', (err) => {"));
     expect(downloadedHandler).toContain('if (!operatorUpdateInstallAvailable()) {');
@@ -139,6 +156,8 @@ describe('titlebar update notification', () => {
     expect(action).toContain('if (!operatorUpdateIntentRef.current.start()) return;');
     expect(action).toContain('const status = await window.aion.checkForUpdates();');
     expect(action).toContain('advanceOperatorUpdate(status);');
+    expect(action).toContain("updateStatus?.phase === 'available' && updateStatus.mode === 'manual'");
+    expect(action).toContain('window.aion.openManualUpdateRelease()');
     expect(app).toContain("if (action === 'request-download')");
     expect(app).toContain("else if (action === 'confirm-install')");
     expect(app).not.toContain('onTestNativeUpdate=');

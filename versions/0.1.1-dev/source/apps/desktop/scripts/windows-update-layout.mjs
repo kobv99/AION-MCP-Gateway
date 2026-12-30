@@ -121,7 +121,7 @@ async function writePayload(rootDirectory, outputDirectory, version, installedLa
   const temporary = path.join(outputDirectory, `.${name}.${randomUUID()}.tmp`);
   try {
     const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
-    await execute(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('./write-update-payload.ps1', import.meta.url)),
+    await execute(powershell, ['-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./write-update-payload.ps1', import.meta.url)),
       '-SlotDirectory', slot, '-OutputPath', temporary], { windowsHide: true, timeout: 600_000, maxBuffer: 4096 });
     await ordinary(temporary);
     const info = await lstat(temporary);

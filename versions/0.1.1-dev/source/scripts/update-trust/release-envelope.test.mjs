@@ -24,7 +24,7 @@ export function disposableFixture() {
     builderDigest: 'b'.repeat(40), buildConfigUri: 'https://github.com/engasnm111/lnwjud/.github/workflows/test-builder.yml@refs/heads/main', buildConfigDigestRule: 'source-commit' }];
   policy.verifier = { filename: 'gh.exe', version: '0.0.0', sha256: '0'.repeat(64) };
   const identity = (name, digest) => ({ name, sha256: digest.repeat(64), sizeBytes: '1' });
-  const payload = { protocol: 1, product: 'aion-mcp-gateway', policyRevision: 1, releaseId: 'test-only-2', channel: 'stable', platform: 'win32', architecture: 'x64',
+  const payload = { protocol: 1, product: 'lnwjud', policyRevision: 1, releaseId: 'test-only-2', channel: 'stable', platform: 'win32', architecture: 'x64',
     distribution: 'windows-nsis', version: '2.0.0', releaseSequence: '2', issuedAt: '1800000000', notBefore: '1800000000', expiresAt: '1800003600',
     source: { repository: policy.authorities[0].repository, commit: 'a'.repeat(40), workflow: policy.authorities[0].workflow, ref: 'refs/heads/main', runId: '1', runAttempt: '1' },
     buildEvidence: { kind: 'github-artifact-attestation-v1', artifactAttestationSha256: 'b'.repeat(64), provenanceAttestationSha256: 'c'.repeat(64), sourceTree: 'clean' },
@@ -47,7 +47,7 @@ test('disposable signature authenticates exact bytes and production policy rejec
   const fixture = disposableFixture();
   assert.equal(authenticateEnvelope(fixture.bytes, fixture.policy, 1800000000n).envelopeSha256, hash(fixture.bytes));
   assert.throws(() => authenticateEnvelope(fixture.bytes, fixture.policy, 1799999999n), /RELEASE_TIME_INVALID/);
-  assert.throws(() => authenticateEnvelope(fixture.bytes, loadProductionPolicy(), 1800000000n), /RELEASE_KEY_UNTRUSTED/);
+  assert.throws(() => authenticateEnvelope(fixture.bytes, loadProductionPolicy(), 1800000000n), /RELEASE_TRUST_UNCONFIGURED/);
   assert.throws(() => authenticateEnvelope(fixture.bytes, { ...loadProductionPolicy(), authorities: [] }, 1800000000n), /RELEASE_TRUST_UNCONFIGURED/);
 });
 
@@ -73,8 +73,8 @@ test('authenticated target tuple binds platform, architecture, distribution and 
   for (const architecture of ['x64', 'arm64']) {
     const fixture = disposableFixture();
     fixture.payload.platform = 'darwin'; fixture.payload.architecture = architecture; fixture.payload.distribution = 'macos-zip';
-    fixture.payload.artifact.name = `lnwjud-${fixture.payload.version}-${architecture}.zip`;
-    fixture.payload.previous.artifact.name = `lnwjud-${fixture.payload.previous.version}-${architecture}.zip`;
+    fixture.payload.artifact.name = `AION-MCP-Gateway-${fixture.payload.version}-${architecture}.zip`;
+    fixture.payload.previous.artifact.name = `AION-MCP-Gateway-${fixture.payload.previous.version}-${architecture}.zip`;
     const bytes = signAuthenticatedPayload(fixture.payload, fixture.policy, 'disposable-test-only', fixture.privateBytes, 1800000000n);
     assert.equal(authenticateEnvelope(bytes, fixture.policy, 1800000000n).payload.artifact.name, fixture.payload.artifact.name);
   }

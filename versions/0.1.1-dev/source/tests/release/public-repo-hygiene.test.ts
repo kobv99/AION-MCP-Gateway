@@ -76,11 +76,11 @@ describe('public repository hygiene', () => {
     expect(typeof rootPackage.version).toBe('string');
     const version = rootPackage.version as string;
 
-    const publishedVersion = readme.match(/^## Current published version: v([0-9.]+)$/m)?.[1]
-      ?? readme.match(/^## What's new in v([0-9.]+)$/m)?.[1];
-    expect(publishedVersion).toBeTruthy();
-    expect(expandedReadme).toContain(`## Current published version: v${publishedVersion}`);
-    expect(usageTh).toContain(`public release \`v${publishedVersion}\``);
+    const publishedVersion = readme.match(/^## Current published version: v([0-9A-Za-z.-]+)$/m)?.[1];
+    expect(publishedVersion).toBe(version);
+    expect(expandedReadme).toContain('Upstream reference only');
+    expect(expandedReadme).not.toContain(`Current published version: v${publishedVersion}`);
+    expect(usageTh).toContain('เอกสารต้นฉบับอ้างอิงเท่านั้น');
     expect(packagingWindows).toContain(`AION-MCP-Gateway-Setup-${version}.exe`);
     expect(packagingWindows).toContain(`AION-MCP-Gateway-Portable-${version}.exe`);
     expect(packagingWindows).toContain(`apps/desktop/dist/installers/AION-MCP-Gateway-Setup-${version}.exe`);

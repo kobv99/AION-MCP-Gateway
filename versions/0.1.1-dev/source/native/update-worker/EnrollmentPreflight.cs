@@ -219,6 +219,26 @@ internal sealed class EnrollmentPackageFiles : IDisposable
         return bytes;
     }
 
+    internal void RequireExactFiles(params string[] expectedNames)
+    {
+        if (expectedNames.Length is < 1 or > 6 || expectedNames.Any(name => string.IsNullOrWhiteSpace(name)
+            || name.Contains('\\') || name.Contains('/') || name.Contains(':') || name.EndsWith('.') || name.EndsWith(' '))
+            || expectedNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != expectedNames.Length)
+            throw new Refusal("ENROLLMENT_PACKAGE_INVENTORY_INVALID");
+
+        var expected = new HashSet<string>(expectedNames, StringComparer.Ordinal);
+        var actual = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in System.IO.Directory.EnumerateFileSystemEntries(directory))
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+                throw new Refusal("ENROLLMENT_PACKAGE_FILE_UNSAFE");
+            var name = Path.GetFileName(path);
+            if (!actual.Add(name)) throw new Refusal("ENROLLMENT_PACKAGE_INVENTORY_INVALID");
+        }
+        if (!actual.SetEquals(expected)) throw new Refusal("ENROLLMENT_PACKAGE_INVENTORY_MISMATCH");
+    }
+
     internal void Verify(string name, ReleaseArtifact expected, ulong maximum)
     {
         var handle = Open(name, maximum);

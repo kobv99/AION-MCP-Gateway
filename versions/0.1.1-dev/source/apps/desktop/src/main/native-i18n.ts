@@ -11,6 +11,7 @@ export interface NativeMessages {
   readonly updaterDownloadOpenFailed: string;
   updaterDownloadPackage(version: string): string;
   trayDownloadPackage(version: string): string;
+  trayManualRelease(version: string): string;
   readonly updaterUnavailableTransactionAuthority: string;
   readonly updaterUnavailableAionChannel: string;
   readonly updaterAuthorityChecking: string;
@@ -30,6 +31,10 @@ export interface NativeMessages {
   readonly updaterTunnelStopFailedTitle: string;
   readonly updaterTunnelStopFailedMessage: string;
   readonly updaterAvailableTitle: string;
+  readonly updaterManualReleaseTitle: string;
+  updaterManualReleaseMessage(version: string): string;
+  readonly updaterManualReleaseDetail: string;
+  readonly updaterManualReleaseOpen: string;
   readonly ok: string;
   readonly cancel: string;
   readonly shutdownBlockedTitle: string;
@@ -72,6 +77,7 @@ const th: NativeMessages = {
   updaterDownloadOpenFailed: 'เปิดลิงก์ดาวน์โหลดแพ็กเกจ AION ไม่สำเร็จ',
   updaterDownloadPackage: (version) => `พบแพ็กเกจ AION v${version} สำหรับดาวน์โหลด`,
   trayDownloadPackage: (version) => `ดาวน์โหลดแพ็กเกจ v${version}`,
+  trayManualRelease: (version) => `เปิด GitHub Release v${version}`,
   updaterUnavailableTransactionAuthority: 'การอัปเดตอัตโนมัติยังใช้ไม่ได้ เพราะเครื่องนี้ยังไม่มีตัวติดตั้งที่ยืนยันแพ็กเกจ กู้คืนข้อมูล และเปิดแอปใหม่ได้อย่างปลอดภัย',
   updaterUnavailableAionChannel: 'การอัปเดตถูกปิดไว้จนกว่า AION จะมี release feed และ trust root สำหรับลงนามของตนเอง',
   updaterAuthorityChecking: 'กำลังตรวจสอบว่าระบบอัปเดตติดตั้งและกู้คืนได้อย่างปลอดภัยหรือไม่…',
@@ -91,6 +97,10 @@ const th: NativeMessages = {
   updaterTunnelStopFailedTitle: 'ยังหยุด Secure Tunnel ไม่สำเร็จ',
   updaterTunnelStopFailedMessage: 'ยังติดตั้งอัปเดตไม่ได้ เพราะไม่สามารถยืนยันได้ว่า Secure Tunnel หยุดทำงานแล้ว กรุณาลองอีกครั้ง',
   updaterAvailableTitle: 'พบอัปเดต - AION',
+  updaterManualReleaseTitle: 'เปิด Release สำหรับติดตั้ง AION ด้วยตนเอง',
+  updaterManualReleaseMessage: (version) => `ข้อมูล Release ที่ลงนามของ AION v${version} ผ่านการตรวจแล้ว ต้องการเปิดหน้า Release ของโครงการหรือไม่?`,
+  updaterManualReleaseDetail: 'การติดตั้งนี้อยู่นอก Transaction Authority ของ AION แอปจะไม่ดาวน์โหลดหรือติดตั้งแพ็กเกจ และไม่มีหลักฐานรองรับ Automatic Rollback โปรดตรวจ SHA-256 ใน AION-RELEASE.json และลายเซ็นผู้เผยแพร่ Windows ก่อนติดตั้ง',
+  updaterManualReleaseOpen: 'เปิด GitHub Release',
   ok: 'ตกลง',
   cancel: 'ยกเลิก',
   shutdownBlockedTitle: 'AION ยังทำงานอยู่',
@@ -133,6 +143,7 @@ const en: NativeMessages = {
   updaterDownloadOpenFailed: 'Could not open the AION package download.',
   updaterDownloadPackage: (version) => `AION v${version} is available to download.`,
   trayDownloadPackage: (version) => `Download v${version} package`,
+  trayManualRelease: (version) => `Open GitHub Release v${version}`,
   updaterUnavailableTransactionAuthority: 'Automatic updates are unavailable because this installation does not have a verified installer that can authenticate the package, restore data, and relaunch safely.',
   updaterUnavailableAionChannel: 'Updates are disabled until AION has its own release feed and signing trust root.',
   updaterAuthorityChecking: 'Checking whether the update system can install and recover safely…',
@@ -152,6 +163,10 @@ const en: NativeMessages = {
   updaterTunnelStopFailedTitle: 'Secure Tunnel Did Not Stop',
   updaterTunnelStopFailedMessage: 'The update cannot be installed yet because AION could not confirm that Secure Tunnel stopped. Please try again.',
   updaterAvailableTitle: 'Update Available - AION',
+  updaterManualReleaseTitle: 'Open AION Manual Installer Release',
+  updaterManualReleaseMessage: (version) => `The signed release metadata for AION v${version} passed verification. Open the project release page?`,
+  updaterManualReleaseDetail: 'Installation is outside AION Transaction Authority. The app will not download or install the package, and automatic rollback is not supported by current evidence. Verify the installer SHA-256 from AION-RELEASE.json and its Windows publisher signature before installing.',
+  updaterManualReleaseOpen: 'Open GitHub Release',
   ok: 'OK',
   cancel: 'Cancel',
   shutdownBlockedTitle: 'AION is still running',
@@ -199,6 +214,7 @@ export function localizedUpdateStatusMessage(status: UpdateStatus, locale: UiLoc
       return messages.updaterUnavailablePackagedOnly;
     case 'checking': return messages.updaterChecking;
     case 'available':
+      if (status.mode === 'manual' && version !== null) return messages.updaterManualReleaseMessage(version);
       if (status.mode === 'download' && version !== null) return messages.updaterDownloadPackage(version);
       if (status.message === th.updaterUnavailableTransactionAuthority || status.message === en.updaterUnavailableTransactionAuthority) return messages.updaterUnavailableTransactionAuthority;
       return version === null ? messages.updaterChecking : messages.updateAvailableStatus(version);

@@ -1,7 +1,8 @@
 import { isEngineeringWorkerTarget } from '@aion/shared';
 import { assertHostWindowsUpdateStartup } from '@aion/capabilities';
+import { AionUpdateServiceAdapter, AionWindowsUpdateTransactionBridge } from '@aion/process';
 import { app, autoUpdater as nativeElectronAutoUpdater, BrowserWindow, clipboard, ClipboardItem, crashReporter, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent } from 'electron';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { performance } from 'node:perf_hooks';
@@ -141,9 +142,15 @@ import { configureLinuxAutostart } from './linux-autostart.js';
 import { InstallActivityCoordinator } from './install-activity.js';
 import { canInstallMacosUpdates } from './macos-update-trust.js';
 import { AION_PLATFORM_RELEASES_API_URL, AION_PLATFORM_RELEASE_REPOSITORY_URL, findPlatformReleaseDownload, type PlatformReleaseDownload, type PlatformReleaseExtension } from './platform-release-update.js';
-import { installWindowsUpdate } from './windows-update-install.js';
 import { fetchVerifiedAionRelease, type AionReleasePayload } from './aion-release-update.js';
+import { runAionVerifiedTransactionalReleaseHandoff } from './aion-transactional-release-provider.js';
 import { createNativeUpdateBootstrapClient, hasVerifiedAutomaticUpdateAuthority, type NativeUpdateBootstrapClient } from './native-update-client.js';
+import {
+  AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED,
+  AION_DESKTOP_TRANSACTION_EXECUTION_GATE_ENABLED,
+  hasTransactionalWindowsUpdateAuthority,
+  resolveWindowsUpdateRoute,
+} from './update-authority-contract.js';
 import { resolveDesktopNativeContainmentDirectory } from './native-containment-directory.js';
 
 const ECC_UPSTREAM_VERSION = '2.2.1';
@@ -945,6 +952,11 @@ export function registerIpcHandlers(
     assertNoPayload(payload);
     return requestUpdateInstall();
   });
+  registerHandler(ipcChannels.openManualUpdateRelease, async (event, payload: unknown) => {
+    assertTrustedSender(event, getMainWindow());
+    assertNoPayload(payload);
+    return openManualUpdateRelease();
+  });
   registerHandler(ipcChannels.getGitDiff, async (event, payload: unknown) => {
     assertTrustedSender(event, getMainWindow());
     return services.getGitDiff(parseGetGitDiffRequest(payload));
@@ -1605,6 +1617,7 @@ let desktopUserSettings: UserSettings = defaultUserSettings;
 let autoUpdaterInitialized = false;
 let verifiedAutomaticUpdateAuthority = false;
 let verifiedAionUpdateRelease: AionReleasePayload | null = null;
+let aionWindowsUpdateTransactionBridge: AionWindowsUpdateTransactionBridge | null = null;
 let autoUpdaterInitializationPending = false;
 let quitRequested = false;
 let factoryResetQueued = false;
@@ -1870,6 +1883,7 @@ function requestUpdateCheck(source: UpdateCheckSource): UpdateStatus {
       return currentUpdateStatus;
     }
     if (!operatorUpdateInstallAvailable()) {
+      if (currentUpdateStatus.mode === 'manual') return currentUpdateStatus;
       return patchUpdateStatus({ phase: 'unavailable', message: messages.updaterUnavailableTransactionAuthority, canInstall: false });
     }
     if (source !== 'automatic') {
@@ -2075,6 +2089,12 @@ async function restoreTunnelAfterInterruptedUpdate(reason: string): Promise<void
 }
 
 function checkForUpdatesFromTray(): void {
+  if (currentUpdateStatus.phase === 'available' && currentUpdateStatus.mode === 'manual') {
+    void openManualUpdateRelease().catch((error: unknown) => {
+      console.error(`[AutoUpdater] Manual release handoff failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    });
+    return;
+  }
   if (currentUpdateStatus.phase === 'ready') {
     void requestUpdateInstall();
     revealMainWindow();
@@ -2266,6 +2286,52 @@ function configureUpdateCheckSchedule(): void {
 
 async function installDownloadedUpdate(runtime: DesktopRuntime, offer: DownloadedUpdateOffer): Promise<void> {
   if (!operatorUpdateInstallAvailable() || currentUpdateStatus.phase !== 'installing' || !isCurrentDownloadedUpdateOffer(offer)) return;
+  if (process.platform === 'win32' && updaterDistribution === 'installer') {
+    const release = verifiedAionUpdateRelease;
+    const bridge = aionWindowsUpdateTransactionBridge;
+    if (!AION_DESKTOP_TRANSACTION_EXECUTION_GATE_ENABLED || !AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED
+      || release === null || release.version !== offer.version || bridge === null
+      || !offer.artifactIdentity.startsWith('aion-transactional:')) {
+      throw new Error('AION_UPDATE_TRANSACTIONAL_HANDOFF_UNAVAILABLE');
+    }
+    await desktopIpcDrainBarrier.beginDrain();
+    try {
+      if (currentUpdateStatus.phase !== 'installing' || !isCurrentDownloadedUpdateOffer(offer)) {
+        throw new Error('AION_UPDATE_TRANSACTIONAL_OFFER_CHANGED');
+      }
+      const tunnelStatus = await runtime.services.getTunnelStatus();
+      if (tunnelStatus.profileExists || tunnelStatus.state !== 'stopped') {
+        throw new Error('AION_UPDATE_TUNNEL_BINDING_UNAVAILABLE');
+      }
+      const result = await runAionVerifiedTransactionalReleaseHandoff({
+        verifiedRelease: release,
+        downloadRoot: app.getPath('temp'),
+        stagingRoot: app.getPath('temp'),
+        bridge,
+        requestId: `aion-${randomBytes(16).toString('hex')}`,
+        tunnel: {
+          enabled: false,
+          wasConnected: false,
+          profileDigest: createHash('sha256').update('aion-update/no-configured-tunnel/v1', 'ascii').digest('hex'),
+        },
+        fetcher: (url, init) => net.fetch(url, init),
+      });
+      if (result.release.version !== offer.version || result.legacyInstallerInvoked !== false
+        || result.handoff.legacyInstallerInvoked !== false) {
+        throw new Error('AION_UPDATE_TRANSACTIONAL_BINDING_MISMATCH');
+      }
+      if (result.handoff.kind === 'unavailable') throw new Error(result.handoff.capability.reason);
+      if (result.handoff.status.phase !== 'committed') {
+        throw new Error(`AION_UPDATE_TRANSACTION_NOT_COMMITTED:${result.handoff.status.phase}`);
+      }
+      app.relaunch();
+      app.exit(0);
+    } catch (error: unknown) {
+      desktopIpcDrainBarrier.resume();
+      throw error;
+    }
+    return;
+  }
 
   // Stop admitting renderer IPC before stopping Tunnel so no newly accepted
   // settings or workspace operation can race the install handoff.
@@ -2343,10 +2409,7 @@ async function installDownloadedUpdate(runtime: DesktopRuntime, offer: Downloade
           return;
         }
 
-        if (desktopShutdownCoordinator === null) throw new Error('Desktop shutdown is not ready for update installation.');
-        const result = await desktopShutdownCoordinator.requestQuit(() => installWindowsUpdate(autoUpdater), 'install');
-        if (result === 'deferred') await restoreTunnelAfterInterruptedUpdate('Desktop shutdown was deferred before update installation.');
-        return;
+        throw new Error('AION_UPDATE_TRANSACTIONAL_HANDOFF_UNAVAILABLE');
       }
 
       const portableUpdate = pendingPortableUpdate;
@@ -2372,16 +2435,57 @@ async function installDownloadedUpdate(runtime: DesktopRuntime, offer: Downloade
   );
 }
 
-/**
- * Operator-confirmed installation is available on packaged builds whose updater
- * distribution can hand off to the platform installer. Unattended zero-click
- * installation stays disabled until the native update transaction is accepted.
- */
+/** Windows NSIS installation remains gated on the verified native transaction authority. */
 function operatorUpdateInstallAvailable(): boolean {
   return isAionReleaseUpdateChannelEnabled()
     && app.isPackaged
     && updaterDistribution !== 'unsupported'
-    && platformDownloadExtension === null;
+    && platformDownloadExtension === null
+    && (process.platform !== 'win32' || verifiedAutomaticUpdateAuthority);
+}
+
+async function openManualUpdateRelease(): Promise<{ readonly opened: boolean }> {
+  const release = verifiedAionUpdateRelease;
+  const route = resolveWindowsUpdateRoute({
+    packaged: app.isPackaged,
+    releaseMetadataVerified: release !== null && release.version === currentUpdateStatus.availableVersion,
+    nativeAuthorityAvailable: verifiedAutomaticUpdateAuthority,
+    transactionCoordinatorIntegrated: AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED,
+  });
+  if (process.platform !== 'win32' || route !== 'manual-release' || currentUpdateStatus.phase !== 'available'
+    || release === null || release.version !== currentUpdateStatus.availableVersion) {
+    return { opened: false };
+  }
+
+  const messages = nativeMessages(desktopLocale);
+  const owner = mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null;
+  const options = {
+    type: 'warning' as const,
+    title: messages.updaterManualReleaseTitle,
+    message: messages.updaterManualReleaseMessage(release.version),
+    detail: messages.updaterManualReleaseDetail,
+    buttons: [messages.updaterManualReleaseOpen, messages.cancel],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  };
+  const result = owner === null
+    ? await dialog.showMessageBox(options)
+    : await dialog.showMessageBox(owner, options);
+  if (result.response !== 0) return { opened: false };
+
+  const url = `https://github.com/kobv99/AION-MCP-Gateway/releases/tag/${encodeURIComponent(release.tag)}`;
+  try {
+    await shell.openExternal(url);
+    return { opened: true };
+  } catch (error: unknown) {
+    console.error(`[AutoUpdater] Could not open verified manual release page: ${error instanceof Error ? error.message : 'unknown error'}`);
+    void dialog.showMessageBox({
+      type: 'error', title: messages.updaterCheckTitle,
+      message: boundedNativeDialogText(messages.updaterDownloadOpenFailed), buttons: [messages.ok],
+    });
+    return { opened: false };
+  }
 }
 
 async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
@@ -2415,10 +2519,35 @@ async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
       return;
     }
     if (process.platform === 'win32') {
-      const authority = await nativeUpdateBootstrapClient?.automaticCapability() ?? null;
-      verifiedAutomaticUpdateAuthority = hasVerifiedAutomaticUpdateAuthority(authority);
-      if (!verifiedAutomaticUpdateAuthority) {
-        console.warn(`[AutoUpdater] Unattended Windows installation unavailable (${authority?.kind === 'unavailable' ? authority.reason : 'AUTHORITY_MISSING'}).`);
+      if (!AION_DESKTOP_TRANSACTION_EXECUTION_GATE_ENABLED || !AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED) {
+        verifiedAutomaticUpdateAuthority = false;
+        const reason = !AION_DESKTOP_TRANSACTION_EXECUTION_GATE_ENABLED
+          ? 'AION_UPDATE_PRODUCTION_EXECUTION_GATE_CLOSED'
+          : 'AION_DESKTOP_TRANSACTION_COORDINATOR_NOT_INTEGRATED';
+        console.warn(`[AutoUpdater] Transactional Windows installation unavailable (${reason}).`);
+      } else {
+        const serviceAdapter = new AionUpdateServiceAdapter({
+          requestUpdate: (request): Promise<unknown> => runtime.requestUpdateService(request),
+        });
+        const transactionBridge = new AionWindowsUpdateTransactionBridge(
+          async (): Promise<unknown> => nativeUpdateBootstrapClient?.automaticCapability()
+            ?? { kind: 'unavailable', reason: 'UPDATE_WORKER_UNAVAILABLE' },
+          hasVerifiedAutomaticUpdateAuthority,
+          serviceAdapter,
+        );
+        aionWindowsUpdateTransactionBridge = transactionBridge;
+        const bridgeCapability = await transactionBridge.capabilities();
+        verifiedAutomaticUpdateAuthority = bridgeCapability.kind === 'available'
+          && hasTransactionalWindowsUpdateAuthority({
+          packaged: app.isPackaged,
+          bootstrapCapabilityVerified: bridgeCapability.workerVerified,
+          serviceCapabilityAvailable: bridgeCapability.serviceCapability.kind === 'available',
+          transactionCoordinatorIntegrated: AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED,
+        });
+        if (!verifiedAutomaticUpdateAuthority) {
+          const reason = bridgeCapability.kind !== 'available' ? bridgeCapability.reason : 'AUTHORITY_MISSING';
+          console.warn(`[AutoUpdater] Transactional Windows installation unavailable (${reason}).`);
+        }
       }
     }
     configureUpdaterForPlatform(autoUpdater, updaterDistribution);
@@ -2521,8 +2650,41 @@ async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
           pendingUpdateCheckSource = null;
           console.log(`[AutoUpdater] Verified AION release v${info.version} from GitHub.`);
           const messages = nativeMessages(desktopLocale);
+          const windowsRoute = process.platform === 'win32'
+            ? resolveWindowsUpdateRoute({ packaged: app.isPackaged, releaseMetadataVerified: true,
+              nativeAuthorityAvailable: verifiedAutomaticUpdateAuthority,
+              transactionCoordinatorIntegrated: AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED })
+            : 'blocked';
+          if (windowsRoute === 'transactional') {
+            const offer: DownloadedUpdateOffer = {
+              generation,
+              version: info.version,
+              artifactIdentity: `aion-transactional:${release.version}:${release.artifact.sha256}`,
+              artifactSha256: release.artifact.sha256,
+            };
+            currentDownloadedUpdateOffer = offer;
+            pendingUpdateCheckSource = null;
+            patchUpdateStatus({
+              phase: 'ready',
+              availableVersion: info.version,
+              progressPercent: 100,
+              lastCheckedAt: new Date().toISOString(),
+              message: nativeMessages(desktopLocale).updateReadyStatus(info.version),
+              canInstall: true,
+            });
+            broadcastToAllWindows(pushChannels.logEvent, {
+              id: Date.now(),
+              timestamp: new Date().toISOString(),
+              level: 'info',
+              source: 'process',
+              text: `[AutoUpdater] Signed AION release v${info.version} is ready for an operator-confirmed transactional handoff; Electron installer download is disabled.`,
+            });
+            return;
+          }
+          const manualReleaseAvailable = windowsRoute === 'manual-release';
           patchUpdateStatus({
             phase: 'available',
+            ...(manualReleaseAvailable ? { mode: 'manual' as const } : {}),
             availableVersion: info.version,
             progressPercent: 0,
             lastCheckedAt: new Date().toISOString(),
@@ -2543,9 +2705,12 @@ async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
             timestamp: new Date().toISOString(),
             level: 'info',
             source: 'process',
-            text: `[AutoUpdater] Signed AION release v${info.version} is available; installation still requires user confirmation.`,
+            text: manualReleaseAvailable
+              ? `[AutoUpdater] Signed AION release v${info.version} is available for a separately confirmed manual handoff; AION will not install or roll it back.`
+              : `[AutoUpdater] Signed AION release v${info.version} is available; installation still requires user confirmation.`,
           });
-          if (desktopUserSettings.updateAutoDownload) {
+          if (process.platform !== 'win32'
+            && operatorUpdateInstallAvailable() && desktopUserSettings.updateAutoDownload) {
             patchUpdateStatus({
               phase: 'downloading',
               progressPercent: 0,
@@ -2622,6 +2787,22 @@ async function initAutoUpdater(runtime: DesktopRuntime): Promise<void> {
 
     autoUpdater.on('update-downloaded', async (info) => {
       recordUpdaterDownload(info.version);
+      if (process.platform === 'win32' && AION_DESKTOP_TRANSACTION_EXECUTION_GATE_ENABLED
+        && AION_DESKTOP_TRANSACTION_COORDINATOR_INTEGRATED) {
+        currentDownloadedUpdateOffer = null;
+        pendingPortableUpdate = null;
+        pendingLinuxAppImageUpdate = null;
+        verifiedAionUpdateRelease = null;
+        patchUpdateStatus({
+          phase: 'error',
+          availableVersion: info.version,
+          progressPercent: null,
+          message: nativeMessages(desktopLocale).updaterInstallFailedMessage,
+          canInstall: false,
+        });
+        console.error('[AutoUpdater] Refused a legacy Electron installer on the Windows transactional update path.');
+        return;
+      }
       const downloadedFile = typeof info.downloadedFile === 'string' ? info.downloadedFile.trim() : '';
       const generation = ++downloadedUpdateGeneration;
       if (!operatorUpdateInstallAvailable()) {

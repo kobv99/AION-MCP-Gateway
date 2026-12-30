@@ -76,7 +76,7 @@ import {
   type WorkspaceScope,
 } from '@aion/mcp-server';
 import { permissionProfiles, type PermissionProfile, type PermissionProfileName } from '@aion/permissions';
-import { createWindowsMcpStdioOwner, type ManagedProcess } from '@aion/process';
+import { createWindowsMcpStdioOwner, type ManagedProcess, type WindowsUpdateServiceRequest } from '@aion/process';
 import { PathExecutableResolver } from '@aion/search';
 import {
   ALLOW_AI_DELETE_SETTING_KEY,
@@ -291,6 +291,7 @@ export interface DesktopRuntime {
   autoStartTunnel(): Promise<TunnelStatus | null>;
   autoStartRemoteMcp(): Promise<RemoteMcpStatus>;
   prepareFactoryReset(): Promise<void>;
+  requestUpdateService(request: WindowsUpdateServiceRequest): Promise<unknown>;
   close(): Promise<void>;
 }
 
@@ -2376,6 +2377,9 @@ export function createDesktopRuntime(dataPath: string, options: DesktopRuntimeOp
     activityTracker,
     logHub,
     toolAvailabilityService,
+    requestUpdateService: (request: WindowsUpdateServiceRequest): Promise<unknown> => nativeAuthority === undefined
+      ? Promise.reject(new Error('UPDATE_NATIVE_AUTHORITY_UNAVAILABLE'))
+      : nativeAuthority.requestUpdate(request),
     prepareFactoryReset: (): Promise<void> => tunnelController.prepareFactoryReset(),
     getLocale: (): UiLocale => readLocale(settingsRepository),
     getUserSettings: (): UserSettings => readSettings(),

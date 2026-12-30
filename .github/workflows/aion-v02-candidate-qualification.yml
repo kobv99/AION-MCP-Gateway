@@ -1,0 +1,301 @@
+name: AION V0.2 Candidate Qualification (Non-signing)
+
+on:
+  push:
+    branches:
+      - candidate/v0.2-qualification
+    paths:
+      - '.github/workflows/aion-v02-candidate-qualification.yml'
+      - 'versions/0.1.1-dev/source/**'
+      - 'qualification/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aion-v02-candidate-qualification-${{ github.sha }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: versions/0.1.1-dev/source
+
+jobs:
+  qualify-windows-x64:
+    name: Exact-push-SHA Windows x64 Candidate Qualification
+    runs-on: windows-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the exact pushed source without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact event SHA and clean checkout
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          if ($env:EXPECTED_SHA -notmatch '^[a-f0-9]{40}$') { throw 'AION_CANDIDATE_SHA_INVALID' }
+          $head = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $head -ne $env:EXPECTED_SHA -or $env:GITHUB_SHA -ne $env:EXPECTED_SHA) {
+            throw 'AION_CANDIDATE_SHA_MISMATCH'
+          }
+          $status = @(git status --porcelain=v1 --untracked-files=normal)
+          if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'AION_CANDIDATE_CHECKOUT_DIRTY' }
+
+      - name: Set up Node.js 24
+        id: node-setup
+        continue-on-error: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Set up .NET 8 for Candidate native builds
+        id: dotnet-setup
+        continue-on-error: true
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install pinned Cosign verifier
+        id: cosign-install
+        continue-on-error: true
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.5
+
+      - name: Record Cosign version and binary digest
+        id: cosign-toolchain
+        continue-on-error: true
+        run: |
+          $command = Get-Command cosign -CommandType Application -ErrorAction Stop
+          $resolved = (Resolve-Path -LiteralPath $command.Source -ErrorAction Stop).Path
+          $versionText = (& $resolved version 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '(?m)(^|\s)v?3\.1\.5(?:\s|$)') {
+            throw 'AION_COSIGN_VERSION_MISMATCH'
+          }
+          $digest = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -notmatch '^[a-f0-9]{64}$') { throw 'AION_COSIGN_DIGEST_INVALID' }
+          $evidencePath = Join-Path $env:RUNNER_TEMP 'aion-v02-cosign-toolchain.json'
+          $evidence = [ordered]@{
+            schemaVersion = 1
+            tool = 'cosign'
+            version = 'v3.1.5'
+            source = 'https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-windows-amd64.exe'
+            installerAction = 'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab'
+            installerIntegrity = 'official-installer-step-succeeded'
+            minimumRequiredByProject = 'v3.1.3'
+            resolvedPath = $resolved
+            sha256 = $digest
+          }
+          $evidence | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $evidencePath -Encoding utf8
+          Write-Output "AION_COSIGN_TOOL_SHA256=$digest"
+
+      - name: Set up pnpm 10.15.0
+        id: pnpm-setup
+        continue-on-error: true
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 10.15.0
+          run_install: false
+
+      - name: Install locked dependencies without lifecycle scripts
+        id: dependency-install
+        continue-on-error: true
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install the lockfile-pinned Electron runtime
+        id: electron-install
+        continue-on-error: true
+        run: pnpm --filter @aion/desktop run electron:install
+
+      - name: Build Candidate containment helper and update worker
+        id: native-build
+        continue-on-error: true
+        run: |
+          pnpm prepare:containment
+          if ($LASTEXITCODE -ne 0) { throw 'AION_CONTAINMENT_BUILD_FAILED' }
+          pnpm prepare:update-worker
+          if ($LASTEXITCODE -ne 0) { throw 'AION_UPDATE_WORKER_BUILD_FAILED' }
+
+      - name: Run full workspace lint diagnostics
+        id: lint
+        continue-on-error: true
+        run: pnpm lint
+
+      - name: Run full TypeScript check
+        id: typecheck
+        continue-on-error: true
+        run: pnpm typecheck
+
+      - name: Build Candidate workspace
+        id: source-build
+        continue-on-error: true
+        run: pnpm build
+
+      - name: Run release metadata and trust regressions
+        id: release-metadata
+        continue-on-error: true
+        run: pnpm test:update-release-metadata
+
+      - name: Run Candidate package handoff and V3 admission regressions
+        id: focused-regression
+        continue-on-error: true
+        run: |
+          node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'AION_FOCUSED_UPDATE_REGRESSION_FAILED' }
+
+      - name: Run non-privileged process component regressions
+        id: process-nonpriv
+        continue-on-error: true
+        run: pnpm --filter @aion/process exec vitest run --fileParallelism=false --exclude '**/*.node.test.mjs' --exclude 'src/windows-native-authority.test.ts' --exclude 'src/windows-contained-launch.test.ts' --exclude 'src/windows-contained-process.test.ts'
+
+      - name: Run reviewed non-privileged Desktop acceptance subset
+        id: desktop-acceptance
+        continue-on-error: true
+        run: pnpm --filter @aion/desktop exec vitest run --config vitest.config.ts --fileParallelism=false tests/production-ipc-acceptance.test.ts tests/tunnel-continuity-acceptance.test.ts tests/tunnel-tool-catalog-continuity.test.ts tests/tunnel-doctor-diagnostics.test.ts
+
+      - name: Run packaging regressions
+        id: packaging-regressions
+        continue-on-error: true
+        run: pnpm test:packaging
+
+      - name: Run release-gate regressions
+        id: release-gates
+        continue-on-error: true
+        run: pnpm test:release-gate
+
+      - name: Run version contract regressions
+        id: version-contract
+        continue-on-error: true
+        run: pnpm test:version
+
+      - name: Run isolated Native Worker contract tests
+        id: native-worker-tests
+        continue-on-error: true
+        run: |
+          $project = 'native/update-worker/tests/WindowsUpdateWorker.Tests.csproj'
+          dotnet build $project -c Release --disable-build-servers -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'AION_NATIVE_WORKER_TEST_BUILD_FAILED' }
+          foreach ($case in @('aion-authority-contract-tests', 'aion-release-authorization-v3-tests', 'aion-v3-service-admission-tests')) {
+            dotnet run --project $project -c Release --no-build --no-restore -- $case
+            if ($LASTEXITCODE -ne 0) { throw "AION_NATIVE_WORKER_TEST_FAILED:$case" }
+          }
+
+      - name: Build Containment Helper tests and run reviewed process and pipe cases
+        id: containment-helper-tests
+        continue-on-error: true
+        run: |
+          $project = 'native/windows-containment-helper/tests/ContainmentNativeTests.csproj'
+          dotnet build $project -c Release --disable-build-servers -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'AION_CONTAINMENT_HELPER_TEST_BUILD_FAILED' }
+          foreach ($case in @('inline-process-tests', 'pipe-session-tests')) {
+            dotnet run --project $project -c Release --no-build --no-restore -- $case
+            if ($LASTEXITCODE -ne 0) { throw "AION_CONTAINMENT_HELPER_TEST_FAILED:$case" }
+          }
+
+      - name: Build unsigned NSIS, portable, transactional ZIP, and provenance evidence
+        id: windows-package
+        continue-on-error: true
+        run: pnpm package:windows
+
+      - name: Generate and verify unsigned V3 package binding evidence
+        id: unsigned-evidence
+        continue-on-error: true
+        run: |
+          node scripts/update-trust/build-aion-v3-ci-payload.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'AION_UNSIGNED_V3_PAYLOAD_FAILED' }
+          node apps/desktop/scripts/verify-release-evidence.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'AION_RELEASE_EVIDENCE_FAILED' }
+
+      - name: Enforce Candidate qualification gates
+        if: always()
+        env:
+          NODE_SETUP: ${{ steps.node-setup.outcome }}
+          DOTNET_SETUP: ${{ steps.dotnet-setup.outcome }}
+          COSIGN_INSTALL: ${{ steps.cosign-install.outcome }}
+          COSIGN_TOOLCHAIN: ${{ steps.cosign-toolchain.outcome }}
+          PNPM_SETUP: ${{ steps.pnpm-setup.outcome }}
+          DEPENDENCY_INSTALL: ${{ steps.dependency-install.outcome }}
+          ELECTRON_INSTALL: ${{ steps.electron-install.outcome }}
+          NATIVE_BUILD: ${{ steps.native-build.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          TYPECHECK: ${{ steps.typecheck.outcome }}
+          SOURCE_BUILD: ${{ steps.source-build.outcome }}
+          RELEASE_METADATA: ${{ steps.release-metadata.outcome }}
+          FOCUSED_REGRESSION: ${{ steps.focused-regression.outcome }}
+          PROCESS_NONPRIV: ${{ steps.process-nonpriv.outcome }}
+          DESKTOP_ACCEPTANCE: ${{ steps.desktop-acceptance.outcome }}
+          PACKAGING_REGRESSIONS: ${{ steps.packaging-regressions.outcome }}
+          RELEASE_GATES: ${{ steps.release-gates.outcome }}
+          VERSION_CONTRACT: ${{ steps.version-contract.outcome }}
+          NATIVE_WORKER_TESTS: ${{ steps.native-worker-tests.outcome }}
+          CONTAINMENT_HELPER_TESTS: ${{ steps.containment-helper-tests.outcome }}
+          WINDOWS_PACKAGE: ${{ steps.windows-package.outcome }}
+          UNSIGNED_EVIDENCE: ${{ steps.unsigned-evidence.outcome }}
+        run: |
+          $gateNames = @('NODE_SETUP', 'DOTNET_SETUP', 'COSIGN_INSTALL', 'COSIGN_TOOLCHAIN', 'PNPM_SETUP',
+            'DEPENDENCY_INSTALL', 'ELECTRON_INSTALL', 'NATIVE_BUILD', 'LINT', 'TYPECHECK', 'SOURCE_BUILD', 'RELEASE_METADATA',
+            'FOCUSED_REGRESSION', 'PROCESS_NONPRIV', 'DESKTOP_ACCEPTANCE', 'PACKAGING_REGRESSIONS', 'RELEASE_GATES',
+            'VERSION_CONTRACT', 'NATIVE_WORKER_TESTS', 'CONTAINMENT_HELPER_TESTS', 'WINDOWS_PACKAGE', 'UNSIGNED_EVIDENCE')
+          $results = [ordered]@{}
+          foreach ($name in $gateNames) { $results[$name] = [Environment]::GetEnvironmentVariable($name) }
+          $failed = @($gateNames | Where-Object { $results[$_] -ne 'success' })
+          $qualificationStatus = if ($failed.Count -gt 0) { 'NON-QUALIFIED' } else { 'QUALIFIED' }
+          $statusRecord = [ordered]@{
+            schemaVersion = 1
+            status = $qualificationStatus
+            repository = $env:GITHUB_REPOSITORY
+            sourceCommit = $env:GITHUB_SHA
+            workflowRunId = $env:GITHUB_RUN_ID
+            workflowAttempt = $env:GITHUB_RUN_ATTEMPT
+            eventName = $env:GITHUB_EVENT_NAME
+            ref = $env:GITHUB_REF
+            requiredGates = $results
+            failedGates = $failed
+          }
+          $statusPath = Join-Path $env:RUNNER_TEMP 'aion-v02-qualification-status.json'
+          $statusRecord | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $statusPath -Encoding utf8
+          Write-Output "AION_CANDIDATE_STATUS=$qualificationStatus"
+          if ($failed.Count -gt 0) { throw ('AION_CANDIDATE_NOT_QUALIFIED:' + ($failed -join ',')) }
+
+      - name: Upload diagnostic-only Candidate outputs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aion-v02-candidate-diagnostic-${{ github.sha }}
+          path: |
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Setup-*.exe
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Portable-*.exe
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Update-*-win32-x64.zip
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/PROVENANCE.json
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/SHA256SUMS.txt
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-RELEASE-V3.payload.ci-unsigned.*.json
+            ${{ runner.temp }}\aion-v02-cosign-toolchain.json
+            ${{ runner.temp }}\aion-v02-qualification-status.json
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload non-signing qualified Candidate outputs
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aion-v02-candidate-qualified-${{ github.sha }}
+          path: |
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Setup-*.exe
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Portable-*.exe
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-MCP-Gateway-Update-*-win32-x64.zip
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/PROVENANCE.json
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/SHA256SUMS.txt
+            versions/0.1.1-dev/source/apps/desktop/dist/installers/AION-RELEASE-V3.payload.ci-unsigned.*.json
+            ${{ runner.temp }}\aion-v02-cosign-toolchain.json
+            ${{ runner.temp }}\aion-v02-qualification-status.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
