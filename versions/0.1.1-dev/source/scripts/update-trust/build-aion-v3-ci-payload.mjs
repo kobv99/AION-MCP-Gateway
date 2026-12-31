@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assertGeneratedChanges, validateGeneratedIdentitySources } from './builder-control.mjs';
 
 const repository = 'https://github.com/kobv99/AION-MCP-Gateway';
 const qualificationArtifactName = 'AION-RELEASE-V3.payload.ci-unsigned.json';
@@ -92,9 +93,20 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
   if (!/^[a-f0-9]{40}$/.test(sourceCommit) || expectedCommit !== sourceCommit) {
     throw new Error('AION_CI_SOURCE_COMMIT_MISMATCH');
   }
-  const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=normal'], { cwd: root, encoding: 'utf8' }).trim();
-  if (status.length > 0) throw new Error('AION_CI_SOURCE_TREE_DIRTY');
+  if (process.env.AION_SOURCE_DIRTY_AT_START !== '0') throw new Error('AION_CI_SOURCE_BASELINE_NOT_CLEAN');
+  const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], { cwd: root, encoding: 'utf8' });
+  const statusEntries = status.split('\0').filter(Boolean).sort();
+  const generatedSourcePaths = statusEntries.map((entry) => entry.slice(3)).sort();
+  try { assertGeneratedChanges(status); }
+  catch { throw new Error('AION_CI_SOURCE_TREE_DIRTY'); }
+  try { await validateGeneratedIdentitySources(root); }
+  catch { throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH'); }
   const provenance = JSON.parse(await readFile(path.join(outputDirectory, 'PROVENANCE.json'), 'utf8'));
+  const provenanceStatus = provenance?.build?.workingTreeChangesAtEvidence;
+  if (!Array.isArray(provenanceStatus) || provenanceStatus.length !== statusEntries.length
+    || [...provenanceStatus].sort().some((entry, index) => entry !== statusEntries[index])) {
+    throw new Error('AION_CI_PROVENANCE_WORKING_TREE_BINDING_INVALID');
+  }
   if (provenance?.schemaVersion !== 1 || provenance?.product !== 'aion-mcp-gateway'
     || provenance?.source?.repository !== repository || provenance?.source?.commit !== sourceCommit
     || provenance?.source?.dirty !== false || provenance?.platform !== 'win32' || provenance?.arch !== 'x64'
@@ -125,6 +137,16 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
     sourceCommit,
     releaseVersion: version,
     artifact: provenance.updatePayload,
+    generatedSourceMutationEvidence: {
+      cleanAtCheckout: true,
+      changedPaths: generatedSourcePaths,
+      validatedAgainstBuildOutputs: true,
+      generatedOutputs: await Promise.all(generatedSourcePaths.map(async (relativePath) => {
+        const filename = path.join(root, relativePath);
+        const info = await lstat(filename);
+        return { path: relativePath, sizeBytes: info.size, sha256: await sha256File(filename) };
+      })),
+    },
     payloadSha256: createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex'),
   };
   await writeFile(payloadPath, `${JSON.stringify(payload, null, 2)}\n`, { flag: 'wx' });

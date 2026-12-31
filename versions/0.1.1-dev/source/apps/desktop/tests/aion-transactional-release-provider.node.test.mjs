@@ -1,7 +1,7 @@
 /* global Buffer, ReadableStream, Response */
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -114,7 +114,8 @@ function makeGithubFixture(receipt, artifactBytes, overrides = {}) {
 async function fixture(t, options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'aion-transactional-provider-test-'));
   t.after(async () => rm(root, { recursive: true, force: true }));
-  const downloadRoot = join(root, 'download');
+  const downloadRootPath = join(root, 'download');
+  const downloadRoot = process.platform === 'win32' ? downloadRootPath.toUpperCase() : downloadRootPath;
   const stagingRoot = join(root, 'stage');
   await mkdir(downloadRoot);
   await mkdir(stagingRoot);
@@ -221,6 +222,15 @@ test('provider downloads exact V3 receipt and ZIP through validated GitHub redir
     f.github.receiptUrl, f.github.receiptCdnUrl, f.github.artifactUrl, f.github.artifactCdnUrl,
   ]);
   assert.ok(f.github.requests.slice(1).every((request) => request.init.redirect === 'manual'));
+});
+
+test('provider rejects a junctioned download root before contacting GitHub', async (t) => {
+  const f = await fixture(t);
+  const junction = join(f.root, 'download-junction');
+  await symlink(f.downloadRoot, junction, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(fetchAionTransactionalReleasePackage(release, junction, f.github.fetcher),
+    /AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID/);
+  assert.equal(f.github.requests.length, 0);
 });
 
 test('provider refuses NSIS-only and incomplete release asset sets before downloading', async (t) => {

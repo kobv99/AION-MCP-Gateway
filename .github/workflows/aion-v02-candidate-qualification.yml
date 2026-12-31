@@ -47,6 +47,7 @@ jobs:
           }
           $status = @(git status --porcelain=v1 --untracked-files=normal)
           if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'AION_CANDIDATE_CHECKOUT_DIRTY' }
+          Add-Content -Path $env:GITHUB_ENV -Value 'AION_SOURCE_DIRTY_AT_START=0' -Encoding utf8
 
       - name: Set up Node.js 24
         id: node-setup

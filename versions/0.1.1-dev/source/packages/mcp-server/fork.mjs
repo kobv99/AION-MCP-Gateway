@@ -8,6 +8,7 @@ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtim
 import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
 import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
 import {randomBytes} from 'node:crypto'
+const __dirname=import.meta.dirname
 async function openApplication(){
  const data=path.resolve(__dirname,'../Runtime')
  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())

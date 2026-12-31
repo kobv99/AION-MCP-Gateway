@@ -1,0 +1,833 @@
+diff --git a/.github/workflows/aion-v02-candidate-qualification.yml b/.github/workflows/aion-v02-candidate-qualification.yml
+index f01631b..91ff4ad 100644
+--- a/.github/workflows/aion-v02-candidate-qualification.yml
++++ b/.github/workflows/aion-v02-candidate-qualification.yml
+@@ -47,6 +47,7 @@ jobs:
+           }
+           $status = @(git status --porcelain=v1 --untracked-files=normal)
+           if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'AION_CANDIDATE_CHECKOUT_DIRTY' }
++          Add-Content -Path $env:GITHUB_ENV -Value 'AION_SOURCE_DIRTY_AT_START=0' -Encoding utf8
+ 
+       - name: Set up Node.js 24
+         id: node-setup
+diff --git a/versions/0.1.1-dev/source/.gitattributes b/versions/0.1.1-dev/source/.gitattributes
+index 1a99469..76c1db0 100644
+--- a/versions/0.1.1-dev/source/.gitattributes
++++ b/versions/0.1.1-dev/source/.gitattributes
+@@ -1,4 +1,5 @@
+ # Keep integrity-verified source and generated expectations byte-stable across OS checkouts.
++config/update-release-authorization-v3.schema.json text eol=lf
+ packages/capabilities/src/windows-capability-bridge.ps1 text eol=lf
+ packages/capabilities/src/windows-capability-integrity.generated.ts text eol=lf
+ *.sh text eol=lf
+diff --git a/versions/0.1.1-dev/source/apps/cli/src/runtime/stdio-mcp-runtime.ts b/versions/0.1.1-dev/source/apps/cli/src/runtime/stdio-mcp-runtime.ts
+index 1269a4b..4adb7bc 100644
+--- a/versions/0.1.1-dev/source/apps/cli/src/runtime/stdio-mcp-runtime.ts
++++ b/versions/0.1.1-dev/source/apps/cli/src/runtime/stdio-mcp-runtime.ts
+@@ -336,7 +336,7 @@ export function createStdioMcpRuntime(
+     projectSnapshot: new ProjectSnapshotService(workspaceRepository, {
+       projectService,
+       gitService: options.portableAion ? {
+-        async status(actor, id, signal) {
++        async status(actor, id, signal): Promise<Awaited<ReturnType<typeof gitService.status>>> {
+           const current = await workspaceRepository.get(id);
+           // A portable workspace cannot inherit a repository from its parent.
+           if (current && !existsSync(path.join(current.realRootPath, '.git'))) {
+diff --git a/versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs b/versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs
+index b3b11d2..9fcd5f9 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs
++++ b/versions/0.1.1-dev/source/apps/desktop/scripts/write-release-evidence.mjs
+@@ -25,9 +25,14 @@ const githubSha = process.env.GITHUB_SHA?.trim();
+ if (githubSha && githubSha.toLowerCase() !== commit.toLowerCase()) {
+   throw new Error(`GITHUB_SHA does not match checked-out commit: github=${githubSha} git=${commit}`);
+ }
+-const workingTreeStatusAtEvidence = git(['status', '--porcelain=v1', '--untracked-files=normal']).trim();
+-const sourceDirtyAtStart = parseSourceDirtyAtStart(process.env.LNWJUD_SOURCE_DIRTY_AT_START);
++const workingTreeStatusAtEvidence = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], {
++  cwd: repositoryRoot, encoding: 'utf8', windowsHide: true,
++});
++const sourceDirtyAtStart = parseSourceDirtyAtStart(process.env.AION_SOURCE_DIRTY_AT_START ?? process.env.LNWJUD_SOURCE_DIRTY_AT_START);
+ const workingTreeDirtyAtEvidence = workingTreeStatusAtEvidence.length > 0;
++const workingTreeChangesAtEvidence = workingTreeStatusAtEvidence.length === 0
++  ? []
++  : workingTreeStatusAtEvidence.split('\0').filter(Boolean).sort();
+ const dirty = sourceDirtyAtStart ?? workingTreeDirtyAtEvidence;
+ 
+ const runtimeEvidence = JSON.parse(await readFile(runtimeEvidencePath, 'utf8'));
+@@ -82,6 +87,7 @@ const provenance = {
+     ...(windowsAuthenticode ? { windowsAuthenticode } : {}),
+     ...(macSigning ? { macSigning } : {}),
+     workingTreeDirtyAtEvidence,
++    workingTreeChangesAtEvidence,
+   },
+   capabilityBridge,
+   containment,
+diff --git a/versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts b/versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts
+index f113fa8..e24c0c4 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts
++++ b/versions/0.1.1-dev/source/apps/desktop/src/main/aion-transactional-release-provider.ts
+@@ -1,8 +1,9 @@
+ import { createHash } from 'node:crypto';
+-import { lstat, mkdtemp, open, realpath, rm } from 'node:fs/promises';
++import { lstat, mkdtemp, open, rm } from 'node:fs/promises';
+ import { isAbsolute, join, resolve } from 'node:path';
+ import {
+   inspectUntrustedAionV3Receipt,
++  assertAionUpdatePathWithoutReparsePoints,
+   runAionWindowsTransactionalHandoff,
+   type AionWindowsTransactionalHandoffResult,
+   type AionWindowsUpdateTransactionBridge,
+@@ -220,16 +221,18 @@ async function downloadVerifiedArtifact(response: Response, destination: string,
+   }
+   if (total !== expectedSize) refuse('AION_UPDATE_RELEASE_ASSET_SIZE_MISMATCH');
+   if (hash.digest('hex') !== expectedSha256) refuse('AION_UPDATE_RELEASE_ARTIFACT_DIGEST_MISMATCH');
+-  const metadata = await lstat(destination);
+-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || metadata.size !== expectedSize
+-    || await realpath(destination) !== resolve(destination)) refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE');
++  try { await assertAionUpdatePathWithoutReparsePoints(destination, 'file'); }
++  catch { refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE'); }
++  const metadata = await lstat(destination).catch(() => refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE'));
++  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || metadata.size !== expectedSize) {
++    refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE');
++  }
+ }
+ 
+ async function assertOrdinaryDirectory(directory: string): Promise<void> {
+   if (!isAbsolute(directory)) refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID');
+-  const info = await lstat(directory).catch(() => null);
+-  if (info === null || !info.isDirectory() || info.isSymbolicLink()
+-    || await realpath(directory) !== resolve(directory)) refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID');
++  try { await assertAionUpdatePathWithoutReparsePoints(directory, 'directory'); }
++  catch { refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID'); }
+ }
+ 
+ /**
+diff --git a/versions/0.1.1-dev/source/apps/desktop/src/renderer/features/LocalAccess.tsx b/versions/0.1.1-dev/source/apps/desktop/src/renderer/features/LocalAccess.tsx
+index 3b1d7ea..ac0315c 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/src/renderer/features/LocalAccess.tsx
++++ b/versions/0.1.1-dev/source/apps/desktop/src/renderer/features/LocalAccess.tsx
+@@ -343,10 +343,10 @@ export function LocalAccess({locale}:{locale:string}):ReactElement|null{
+    if(active)setRoot(ws?.rootPath??'');
+    if(active){setNames(info.names);setOutput(JSON.stringify(result,null,2))}
+   }).catch(()=>{if(active)setOutput('STDIO unavailable')}).finally(()=>{if(active)setBusy(false)});
+-  return ()=>{active=false};
++  return (): void => {active=false};
+  },[api]);
+  if(!api)return null;
+- async function run(){
++  async function run(): Promise<void>{
+   if(!api||busy)return;
+   if(['finish_goal','hook_register','tool_schema_register','ecc_configure','ecc_memory_save','workspace_writer_lease_acquire','workspace_writer_lease_renew','workspace_writer_lease_release','cache_clear','cache_invalidate','run_goal','update_goal_plan','update_goal_acceptance','create_context_capsule','revise_goal_intent','record_delivery_receipt','advance_goal_iteration','checkpoint_goal','checkpoint_goal_engineering','session_checkpoint','edit_file','write_file','copy_file','workspace_index','workspace_index_watch','workspace_index_stop','move_file','apply_patch','restore_checkpoint'].includes(tool)&&!window.confirm(th?'ยืนยันเปลี่ยนข้อมูลใน AION?':'Change local AION data?'))return;
+   setBusy(true);
+diff --git a/versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs b/versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs
+index d019b34..1c90e54 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs
++++ b/versions/0.1.1-dev/source/apps/desktop/tests/aion-transactional-release-provider.node.test.mjs
+@@ -1,7 +1,7 @@
+ /* global Buffer, ReadableStream, Response */
+ import assert from 'node:assert/strict';
+ import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
+-import { mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
++import { mkdtemp, mkdir, readFile, readdir, rm, symlink } from 'node:fs/promises';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { test } from 'node:test';
+@@ -114,7 +114,8 @@ function makeGithubFixture(receipt, artifactBytes, overrides = {}) {
+ async function fixture(t, options = {}) {
+   const root = await mkdtemp(join(tmpdir(), 'aion-transactional-provider-test-'));
+   t.after(async () => rm(root, { recursive: true, force: true }));
+-  const downloadRoot = join(root, 'download');
++  const downloadRootPath = join(root, 'download');
++  const downloadRoot = process.platform === 'win32' ? downloadRootPath.toUpperCase() : downloadRootPath;
+   const stagingRoot = join(root, 'stage');
+   await mkdir(downloadRoot);
+   await mkdir(stagingRoot);
+@@ -223,6 +224,15 @@ test('provider downloads exact V3 receipt and ZIP through validated GitHub redir
+   assert.ok(f.github.requests.slice(1).every((request) => request.init.redirect === 'manual'));
+ });
+ 
++test('provider rejects a junctioned download root before contacting GitHub', async (t) => {
++  const f = await fixture(t);
++  const junction = join(f.root, 'download-junction');
++  await symlink(f.downloadRoot, junction, process.platform === 'win32' ? 'junction' : 'dir');
++  await assert.rejects(fetchAionTransactionalReleasePackage(release, junction, f.github.fetcher),
++    /AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID/);
++  assert.equal(f.github.requests.length, 0);
++});
++
+ test('provider refuses NSIS-only and incomplete release asset sets before downloading', async (t) => {
+   const f = await fixture(t, { githubOverrides: { assets: [
+     { name: `AION-MCP-Gateway-Setup-${release.version}.exe`, id: 103, size: 100,
+diff --git a/versions/0.1.1-dev/source/apps/desktop/tests/portable-data.test.ts b/versions/0.1.1-dev/source/apps/desktop/tests/portable-data.test.ts
+index ac7a38b..14d0565 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/tests/portable-data.test.ts
++++ b/versions/0.1.1-dev/source/apps/desktop/tests/portable-data.test.ts
+@@ -11,7 +11,7 @@ it('exports offline metadata only',()=>{
+  for(const locale of ['th','en']){
+  data.catalog[locale]=defs.map(def=>{
+  const d=catalogDefinitions[def.name];
+- const copy=k=>resolveCatalogCopy(locale,k).replace(/lnwjud/gi,'AION');
++  const copy=(k: string): string => resolveCatalogCopy(locale,k).replace(/lnwjud/gi,'AION');
+  return {name:def.name,category:d.category,origin:'lnwjud',title:copy(d.titleKey),shortDescription:copy(d.shortDescriptionKey),longDescription:copy(d.longDescriptionKey),declaredPermission:def.permission??'UNKNOWN',profileDecision:'DENY',riskMode:d.riskMode,readiness:'unknown',available:false,userPreference:'default',systemEligible:false,effectiveExposed:false,stale:true,checkedAt:null,supportsCancel:d.supportsCancel,supportsDryRun:d.supportsDryRun,requirements:[],remediationIds:[],inputSchema:null,searchText:[def.name,copy(d.titleKey),copy(d.shortDescriptionKey)]}
+  })
+  }
+diff --git a/versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs b/versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs
+index d7d681c..ebb5446 100644
+--- a/versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs
++++ b/versions/0.1.1-dev/source/apps/desktop/tests/transactional-package-handoff.node.test.mjs
+@@ -1,9 +1,9 @@
+ /* global Buffer, URL */
+ import assert from 'node:assert/strict';
+ import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
+-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
++import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+ import { tmpdir } from 'node:os';
+-import { join } from 'node:path';
++import { dirname, join } from 'node:path';
+ import { test } from 'node:test';
+ import {
+   AionUpdateServiceAdapter,
+@@ -123,7 +123,8 @@ async function fixture(t, options = {}) {
+   const root = await mkdtemp(join(tmpdir(), 'aion-v3-handoff-test-'));
+   t.after(async () => rm(root, { recursive: true, force: true }));
+   const inputDirectory = join(root, 'release-source');
+-  const stagingRoot = join(root, 'stage');
++  const stagingRootPath = join(root, 'stage');
++  const stagingRoot = process.platform === 'win32' ? stagingRootPath.toUpperCase() : stagingRootPath;
+   await mkdir(inputDirectory);
+   await mkdir(stagingRoot);
+   const artifactBytes = Buffer.from('synthetic transactional ZIP payload bytes', 'utf8');
+@@ -209,6 +210,15 @@ test('stages an exact V3 receipt plus existing transactional ZIP and drives the
+   ]);
+ });
+ 
++test('rejects a junctioned staging root before contacting the Service', async (t) => {
++  const f = await fixture(t);
++  const junction = join(dirname(f.request.stagingRoot), 'stage-junction');
++  await symlink(f.request.stagingRoot, junction, process.platform === 'win32' ? 'junction' : 'dir');
++  f.request.stagingRoot = junction;
++  await assert.rejects(runAionWindowsTransactionalHandoff(f.request), /AION_UPDATE_PACKAGE_REPARSE_POINT/);
++  assert.deepEqual(f.service.calls, []);
++});
++
+ test('keeps the service unavailable path separate from the Electron installer', async (t) => {
+   const f = await fixture(t, { unavailable: true });
+   const result = await runAionWindowsTransactionalHandoff(f.request);
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/app-runtime.mjs b/versions/0.1.1-dev/source/packages/mcp-server/app-runtime.mjs
+index 45a9b68..56ff286 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/app-runtime.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/app-runtime.mjs
+@@ -2,7 +2,13 @@ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtim
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
+-async function openApplication(){
++import {ToolRegistry} from './dist/tool-registry.js'
++import fs from 'node:fs'
++import path from 'node:path'
++const __dirname=import.meta.dirname
++const root=path.resolve(__dirname,'../Workspace')
++function check(value){if(!value)throw Error('DENIED')}
++export async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+  const key=path.join(data,'checkpoint.key')
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/connected.mjs b/versions/0.1.1-dev/source/packages/mcp-server/connected.mjs
+index ddb7c50..edf8728 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/connected.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/connected.mjs
+@@ -4,6 +4,7 @@ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
+ import {createHash} from 'node:crypto'
++const __dirname=import.meta.dirname
+ const registry=new ToolRegistry({}, {clientId:'aion-local',clientName:'AION'}, {codexToolsEnabled:false,hostMutationApprovalProvider:async()=>false})
+ const root=path.resolve(__dirname,'../Workspace')
+ const create=process.argv[2]==='--create-only'
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/fork.mjs b/versions/0.1.1-dev/source/packages/mcp-server/fork.mjs
+index 0418c4d..50a9a71 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/fork.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/fork.mjs
+@@ -8,6 +8,7 @@ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtim
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/local-portable.mjs b/versions/0.1.1-dev/source/packages/mcp-server/local-portable.mjs
+index 4f205cb..15dbb26 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/local-portable.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/local-portable.mjs
+@@ -3,6 +3,7 @@ import {serveStdio} from '@modelcontextprotocol/server/stdio'
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
++const __dirname=import.meta.dirname
+ import {createHash} from 'node:crypto'
+ const registry=new ToolRegistry({}, {clientId:'aion-local',clientName:'AION'}, {codexToolsEnabled:false,hostMutationApprovalProvider:async()=>false})
+ const root=path.resolve(__dirname,'../Workspace')
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/local-state-core.mjs b/versions/0.1.1-dev/source/packages/mcp-server/local-state-core.mjs
+index c1a8ddb..6b575e8 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/local-state-core.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/local-state-core.mjs
+@@ -28,11 +28,11 @@ const rgSearch=new RipgrepAdapter({
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
+-import {createHash} from 'node:crypto'
+ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtime.ts'
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/original.mjs b/versions/0.1.1-dev/source/packages/mcp-server/original.mjs
+index 40bcdc4..8b1fcdb 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/original.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/original.mjs
+@@ -1,11 +1,11 @@
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
+-import {createHash} from 'node:crypto'
+ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtime.ts'
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/probe06.mjs b/versions/0.1.1-dev/source/packages/mcp-server/probe06.mjs
+index c29f791..d9d342e 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/probe06.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/probe06.mjs
+@@ -8,6 +8,7 @@ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtim
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/rw.mjs b/versions/0.1.1-dev/source/packages/mcp-server/rw.mjs
+index e6f5981..728d272 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/rw.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/rw.mjs
+@@ -3,6 +3,7 @@ import {serveStdio} from '@modelcontextprotocol/server/stdio'
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
++const __dirname=import.meta.dirname
+ import {createHash} from 'node:crypto'
+ const registry=new ToolRegistry({}, {clientId:'aion-local',clientName:'AION'}, {codexToolsEnabled:false,hostMutationApprovalProvider:async()=>false})
+ const root=path.resolve(__dirname,'../Workspace')
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/search-core.mjs b/versions/0.1.1-dev/source/packages/mcp-server/search-core.mjs
+index 1d077d9..d2b42f9 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/search-core.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/search-core.mjs
+@@ -28,11 +28,11 @@ const rgSearch=new RipgrepAdapter({
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
+-import {createHash} from 'node:crypto'
+ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtime.ts'
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/src/http.ts b/versions/0.1.1-dev/source/packages/mcp-server/src/http.ts
+index 61ab803..dfd7397 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/src/http.ts
++++ b/versions/0.1.1-dev/source/packages/mcp-server/src/http.ts
+@@ -24,7 +24,7 @@ import { ContextEconomyRuntime } from './context-economy.js';
+ import { RunBudgetGuard } from './run-budget.js';
+ import { PonytailActivationLedger } from './ponytail-runtime.js';
+ import { createOriginPolicy, type OriginPolicy } from './origin-policy.js';
+-import { APP_NAME, APP_VERSION } from '@aion/shared';
++import { APP_VERSION } from '@aion/shared';
+ 
+ export const MAX_MCP_HTTP_BODY_BYTES = 1_048_576;
+ export const AION_MCP_IDENTITY_PATH = '/_aion/identity';
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/state09.mjs b/versions/0.1.1-dev/source/packages/mcp-server/state09.mjs
+index ecde614..3cab259 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/state09.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/state09.mjs
+@@ -1,7 +1,8 @@
++import {randomUUID} from 'node:crypto'
+ export async function stateTests(call,uid){
+  const ws={workspaceId:'aion'}
+  const check=(value,label)=>{if(!value)throw Error(label)}
+- const path=uid+'.txt',destinationPath=uid+'.md',operationId=crypto.randomUUID()
++ const path=uid+'.txt',destinationPath=uid+'.md',operationId=randomUUID()
+  await call('write_file',{...ws,path,operationId,content:'original'})
+  check((await call('write_file_status',{...ws,operationId})).state==='succeeded','receipt')
+  const edit=await call('edit_file',{...ws,path,oldText:'original',newText:'edited'})
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/state10.mjs b/versions/0.1.1-dev/source/packages/mcp-server/state10.mjs
+index 49bca9e..ed6136b 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/state10.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/state10.mjs
+@@ -1,7 +1,8 @@
++import {randomUUID} from 'node:crypto'
+ export async function stateTests(call,uid){
+  const ws={workspaceId:'aion'}
+  const check=(value,label)=>{if(!value)throw Error(label)}
+- const path=uid+'.txt',destinationPath=uid+'.md',operationId=crypto.randomUUID()
++ const path=uid+'.txt',destinationPath=uid+'.md',operationId=randomUUID()
+  await call('write_file',{...ws,path,operationId,content:'original'})
+  check((await call('write_file_status',{...ws,operationId})).state==='succeeded','receipt')
+  const edit=await call('edit_file',{...ws,path,oldText:'original',newText:'edited'})
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/tasks-core.mjs b/versions/0.1.1-dev/source/packages/mcp-server/tasks-core.mjs
+index ad73240..280de70 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/tasks-core.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/tasks-core.mjs
+@@ -28,11 +28,11 @@ const rgSearch=new RipgrepAdapter({
+ import {ToolRegistry} from './dist/tool-registry.js'
+ import fs from 'node:fs'
+ import path from 'node:path'
+-import {createHash} from 'node:crypto'
+ import {createStdioMcpRuntime} from '../../apps/cli/src/runtime/stdio-mcp-runtime.ts'
+ import {SqliteDatabase,SqliteWorkspaceRepository,SqliteSettingsRepository} from '../../packages/storage/dist/index.js'
+ import {STDIO_ALLOWED_ROOTS_SETTING_KEY,STDIO_PERMISSION_PROFILE_SETTING_KEY,STDIO_STRICT_ROOTS_SETTING_KEY,UNRESTRICTED_SETTING_KEY,USER_SETTING_KEYS} from '@aion/shared'
+ import {randomBytes} from 'node:crypto'
++const __dirname=import.meta.dirname
+ async function openApplication(){
+  const data=path.resolve(__dirname,'../Runtime')
+  check(process.env.AION_DATA_PATH===data&&fs.realpathSync.native(data).toLowerCase()===data.toLowerCase())
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/test-core.mjs b/versions/0.1.1-dev/source/packages/mcp-server/test-core.mjs
+index d28532b..c1f8a4b 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/test-core.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/test-core.mjs
+@@ -31,7 +31,7 @@ for(const create of [true,false]){
+  try{
+  const r=await c.callTool({name,arguments:args})
+  const text=r.content[0]?.text??''
+- let v;try{v=JSON.parse(text)}catch{}
++  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
+  if(name==='read_file_page')token=v?.continuationToken
+  const ok=!r.isError&&text.length>0&&v?.available!==false&&v?.scannedWorkspaces!==0&&v?.scannedFiles!==0&&v?.completeness!=='unknown'&&!['blocked','needs_setup','unsupported','error','failed'].includes(v?.status)
+  out[name]={ok,args,preview:text.slice(0,220)}
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/test-project.mjs b/versions/0.1.1-dev/source/packages/mcp-server/test-project.mjs
+index c2e43f1..228866c 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/test-project.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/test-project.mjs
+@@ -3,6 +3,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+ import assert from 'node:assert/strict'
+ import path from 'node:path'
+ import fs from 'node:fs'
++import {randomUUID} from 'node:crypto'
+ const dir=path.resolve(process.argv[2])
+ const workspace=path.join(dir,'Workspace')
+ if(!dir.includes('native-check-'))throw Error('isolated fixture expected')
+@@ -39,7 +40,7 @@ for(const create of [true,false]){
+  try{
+  const r=await c.callTool({name,arguments:args})
+  const text=r.content[0]?.text??''
+- let v;try{v=JSON.parse(text)}catch{}
++  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
+  if(name==='workspace_context')contextToken=v?.continuationToken
+  if(name==='workspace_full_scan')scanToken=v?.continuationToken
+  if(name==='read_file_page')token=v?.continuationToken
+@@ -68,7 +69,7 @@ for(const create of [true,false]){
+  assert(r.isError,name)
+  }
+  }else assert(!names.includes('run_goal')&&!names.includes('workspace_writer_lease_acquire'))
+- if(create)readArgs=await stateTests(stateCall,crypto.randomUUID())
++ if(create)readArgs=await stateTests(stateCall,randomUUID())
+  else for(const [name,a] of Object.entries(readArgs))await stateCall(name,a)
+  assert.deepEqual(Object.keys(out).sort(),names)
+  assert(!names.includes('process_start')&&!names.includes('shell')&&!names.includes('delete_file'))
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/test-search.mjs b/versions/0.1.1-dev/source/packages/mcp-server/test-search.mjs
+index b491ae8..b334b5f 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/test-search.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/test-search.mjs
+@@ -34,7 +34,7 @@ for(const create of [true,false]){
+  try{
+  const r=await c.callTool({name,arguments:args})
+  const text=r.content[0]?.text??''
+- let v;try{v=JSON.parse(text)}catch{}
++  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
+  if(name==='workspace_context')contextToken=v?.continuationToken
+  if(name==='workspace_full_scan')scanToken=v?.continuationToken
+  if(name==='read_file_page')token=v?.continuationToken
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/test-tasks.mjs b/versions/0.1.1-dev/source/packages/mcp-server/test-tasks.mjs
+index 6d4bd28..0c8169f 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/test-tasks.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/test-tasks.mjs
+@@ -3,6 +3,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+ import assert from 'node:assert/strict'
+ import path from 'node:path'
+ import fs from 'node:fs'
++import {randomUUID} from 'node:crypto'
+ const dir=path.resolve(process.argv[2])
+ const workspace=path.join(dir,'Workspace')
+ if(!dir.includes('native-check-'))throw Error('isolated fixture expected')
+@@ -38,7 +39,7 @@ for(const create of [true,false]){
+  try{
+  const r=await c.callTool({name,arguments:args})
+  const text=r.content[0]?.text??''
+- let v;try{v=JSON.parse(text)}catch{}
++  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
+  if(name==='workspace_context')contextToken=v?.continuationToken
+  if(name==='workspace_full_scan')scanToken=v?.continuationToken
+  if(name==='read_file_page')token=v?.continuationToken
+@@ -64,7 +65,7 @@ for(const create of [true,false]){
+  assert(r.isError,name)
+  }
+  }else assert(!names.includes('run_goal')&&!names.includes('workspace_writer_lease_acquire'))
+- if(create)readArgs=await stateTests(stateCall,crypto.randomUUID())
++ if(create)readArgs=await stateTests(stateCall,randomUUID())
+  else for(const [name,a] of Object.entries(readArgs))await stateCall(name,a)
+  assert.deepEqual(Object.keys(out).sort(),names)
+  assert(!names.includes('process_start')&&!names.includes('shell')&&!names.includes('delete_file'))
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/trial09.mjs b/versions/0.1.1-dev/source/packages/mcp-server/trial09.mjs
+index da86b3c..a56c60f 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/trial09.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/trial09.mjs
+@@ -4,13 +4,13 @@ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+ import assert from 'node:assert/strict'
+ import path from 'node:path'
+ import fs from 'node:fs'
++import {randomUUID} from 'node:crypto'
+ const dir=path.resolve(process.argv[2])
+ const workspace=path.join(dir,'Workspace')
+ if(!dir.includes('native-check-'))throw Error('isolated fixture expected')
+ fs.writeFileSync(path.join(workspace,'paged.txt'),'one\ntwo\nthree')
+ fs.writeFileSync(path.join(workspace,'note.txt'),'AION sample')
+ fs.writeFileSync(path.join(workspace,'copy.md'),'AION sample')
+-const report={}
+ for(const create of [true]){
+  const transport=new StdioClientTransport({command:path.join(dir,'AION-MCP.exe'),args:create?['--read-write']:[],cwd:dir,stderr:'pipe'})
+  transport.stderr?.on('data',b=>console.error(String(b).slice(0,250)))
+@@ -18,6 +18,7 @@ for(const create of [true]){
+  try{
+  await c.connect(transport)
+  const listed=(await c.listTools()).tools;const names=listed.map(x=>x.name).sort()
++ assert.ok(names.includes('workspace_writer_lease_acquire'))
+ 
+ 
+  const call=async(name,args)=>{
+@@ -26,6 +27,6 @@ for(const create of [true]){
+  if(r.isError)throw Error(r.content[0].text.slice(0,170))
+  return JSON.parse(r.content[0].text)
+  }
+- await stateTests(call,crypto.randomUUID())
++ await stateTests(call,randomUUID())
+  }finally{await c.close()}
+ }
+diff --git a/versions/0.1.1-dev/source/packages/mcp-server/trial10.mjs b/versions/0.1.1-dev/source/packages/mcp-server/trial10.mjs
+index 0870fa7..4b929db 100644
+--- a/versions/0.1.1-dev/source/packages/mcp-server/trial10.mjs
++++ b/versions/0.1.1-dev/source/packages/mcp-server/trial10.mjs
+@@ -1,16 +1,15 @@
+-import {stateTests} from './state09.mjs'
+ import {Client} from '@modelcontextprotocol/client'
+ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
+ import assert from 'node:assert/strict'
+ import path from 'node:path'
+ import fs from 'node:fs'
++import {randomUUID} from 'node:crypto'
+ const dir=path.resolve(process.argv[2])
+ const workspace=path.join(dir,'Workspace')
+ if(!dir.includes('native-check-'))throw Error('isolated fixture expected')
+ fs.writeFileSync(path.join(workspace,'paged.txt'),'one\ntwo\nthree')
+ fs.writeFileSync(path.join(workspace,'note.txt'),'AION sample')
+ fs.writeFileSync(path.join(workspace,'copy.md'),'AION sample')
+-const report={}
+ for(const create of [true]){
+  const transport=new StdioClientTransport({command:path.join(dir,'AION-MCP.exe'),args:create?['--read-write']:[],cwd:dir,stderr:'pipe'})
+  transport.stderr?.on('data',b=>console.error(String(b).slice(0,250)))
+@@ -18,6 +17,7 @@ for(const create of [true]){
+  try{
+  await c.connect(transport)
+  const listed=(await c.listTools()).tools;const names=listed.map(x=>x.name).sort()
++ assert.ok(['run_goal','finish_goal','ecc_memory_save'].every((name)=>names.includes(name)))
+ 
+ 
+  const call=async(name,args)=>{
+@@ -28,7 +28,7 @@ for(const create of [true]){
+  }
+ 
+  const ws={workspaceId:'aion'}
+- const uid=crypto.randomUUID()
++ const uid=randomUUID()
+  const g=await call('run_goal',{...ws,goalKey:uid,objective:'Inspect local test note',scheduledContinuation:'off'})
+  const {goalId,leaseToken,revision}=g
+  for(const [n,a] of [
+diff --git a/versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts b/versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts
+index 639a513..23f05c6 100644
+--- a/versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts
++++ b/versions/0.1.1-dev/source/packages/process/src/windows-update-package.ts
+@@ -206,7 +206,24 @@ async function assertNoReparsePath(pathname: string, expectedKind: 'file' | 'dir
+   let canonical: string;
+   try { canonical = await realpath(full); }
+   catch { refuse('AION_UPDATE_PACKAGE_PATH_UNAVAILABLE'); }
+-  if (normalizedPath(canonical) !== normalizedPath(full)) refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
++  if (normalizedPath(canonical) !== normalizedPath(full)) {
++    if (process.platform !== 'win32') refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
++    const identities = await Promise.all([
++      lstat(full, { bigint: true }),
++      lstat(canonical, { bigint: true }),
++    ]).catch(() => null);
++    if (identities === null) refuse('AION_UPDATE_PACKAGE_PATH_UNAVAILABLE');
++    const [originalIdentity, canonicalIdentity] = identities;
++    if (originalIdentity.dev !== canonicalIdentity.dev || originalIdentity.ino === 0n
++      || originalIdentity.ino !== canonicalIdentity.ino) refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
++  }
++}
++
++export async function assertAionUpdatePathWithoutReparsePoints(
++  pathname: string,
++  expectedKind: 'file' | 'directory',
++): Promise<void> {
++  await assertNoReparsePath(pathname, expectedKind);
+ }
+ 
+ async function copyAndVerify(sourcePath: string, destinationPath: string, expected: ReceiptIdentity): Promise<void> {
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
+index cba145c..e935abe 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
+@@ -5,6 +5,7 @@ import path from 'node:path';
+ import process from 'node:process';
+ import { execFileSync } from 'node:child_process';
+ import { fileURLToPath } from 'node:url';
++import { assertGeneratedChanges, validateGeneratedIdentitySources } from './builder-control.mjs';
+ 
+ const repository = 'https://github.com/kobv99/AION-MCP-Gateway';
+ const qualificationArtifactName = 'AION-RELEASE-V3.payload.ci-unsigned.json';
+@@ -92,9 +93,20 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
+   if (!/^[a-f0-9]{40}$/.test(sourceCommit) || expectedCommit !== sourceCommit) {
+     throw new Error('AION_CI_SOURCE_COMMIT_MISMATCH');
+   }
+-  const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=normal'], { cwd: root, encoding: 'utf8' }).trim();
+-  if (status.length > 0) throw new Error('AION_CI_SOURCE_TREE_DIRTY');
++  if (process.env.AION_SOURCE_DIRTY_AT_START !== '0') throw new Error('AION_CI_SOURCE_BASELINE_NOT_CLEAN');
++  const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], { cwd: root, encoding: 'utf8' });
++  const statusEntries = status.split('\0').filter(Boolean).sort();
++  const generatedSourcePaths = statusEntries.map((entry) => entry.slice(3)).sort();
++  try { assertGeneratedChanges(status); }
++  catch { throw new Error('AION_CI_SOURCE_TREE_DIRTY'); }
++  try { await validateGeneratedIdentitySources(root); }
++  catch { throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH'); }
+   const provenance = JSON.parse(await readFile(path.join(outputDirectory, 'PROVENANCE.json'), 'utf8'));
++  const provenanceStatus = provenance?.build?.workingTreeChangesAtEvidence;
++  if (!Array.isArray(provenanceStatus) || provenanceStatus.length !== statusEntries.length
++    || [...provenanceStatus].sort().some((entry, index) => entry !== statusEntries[index])) {
++    throw new Error('AION_CI_PROVENANCE_WORKING_TREE_BINDING_INVALID');
++  }
+   if (provenance?.schemaVersion !== 1 || provenance?.product !== 'aion-mcp-gateway'
+     || provenance?.source?.repository !== repository || provenance?.source?.commit !== sourceCommit
+     || provenance?.source?.dirty !== false || provenance?.platform !== 'win32' || provenance?.arch !== 'x64'
+@@ -125,6 +137,16 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
+     sourceCommit,
+     releaseVersion: version,
+     artifact: provenance.updatePayload,
++    generatedSourceMutationEvidence: {
++      cleanAtCheckout: true,
++      changedPaths: generatedSourcePaths,
++      validatedAgainstBuildOutputs: true,
++      generatedOutputs: await Promise.all(generatedSourcePaths.map(async (relativePath) => {
++        const filename = path.join(root, relativePath);
++        const info = await lstat(filename);
++        return { path: relativePath, sizeBytes: info.size, sha256: await sha256File(filename) };
++      })),
++    },
+     payloadSha256: createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex'),
+   };
+   await writeFile(payloadPath, `${JSON.stringify(payload, null, 2)}\n`, { flag: 'wx' });
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+index 251742e..5cae6ff 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+@@ -1,7 +1,11 @@
+ import assert from 'node:assert/strict';
++import { execFileSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
++import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
+ import { test } from 'node:test';
+-import { createUnsignedAionV3CiPayload } from './build-aion-v3-ci-payload.mjs';
++import { buildAionV3CiPayload, createUnsignedAionV3CiPayload } from './build-aion-v3-ci-payload.mjs';
+ 
+ const digest = (value) => createHash('sha256').update(value).digest('hex');
+ 
+@@ -31,3 +35,141 @@ test('refuses an unsigned CI payload with an NSIS artifact or malformed revision
+     artifact: { name: 'AION-MCP-Gateway-Setup-0.1.2-beta.1.exe', sha256: 'b'.repeat(64), sizeBytes: 1234 },
+   }), /AION_CI_UNSIGNED_PAYLOAD_INPUT_INVALID/);
+ });
++
++async function generatedBuildFixture(t) {
++  const root = await mkdtemp(path.join(os.tmpdir(), 'aion-v3-ci-payload-'));
++  t.after(async () => rm(root, { recursive: true, force: true }));
++  const initialFiles = new Map([
++    ['.gitignore', 'apps/desktop/build/\napps/desktop/dist/\n'],
++    ['package.json', '{"version":"0.1.2-beta.1"}\n'],
++    ['apps/desktop/build/native-containment/aion-containment.exe', 'initial helper'],
++    ['apps/desktop/build/native-containment/aion-containment-pin.node', 'initial pin'],
++    ['apps/desktop/build/native-containment/process-runtime.mjs', 'initial runtime'],
++    ['apps/desktop/build/update-worker/aion-update-worker.exe', 'initial worker'],
++    ['packages/capabilities/src/windows-capability-bridge.ps1', 'initial bridge'],
++    ['packages/capabilities/src/containment-integrity.generated.ts', 'initial containment identity\n'],
++    ['packages/capabilities/src/windows-capability-integrity.generated.ts', 'initial bridge identity\n'],
++    ['apps/desktop/src/main/update-worker-integrity.generated.ts', 'initial worker identity\n'],
++  ]);
++  for (const [relativePath, contents] of initialFiles) {
++    const filename = path.join(root, relativePath);
++    await mkdir(path.dirname(filename), { recursive: true });
++    await writeFile(filename, contents);
++  }
++  const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
++  git(['init', '--quiet']);
++  git(['config', 'core.autocrlf', 'false']);
++  git(['config', 'user.name', 'AION Test Fixture']);
++  git(['config', 'user.email', 'aion-test-fixture@example.invalid']);
++  git(['add', '.']);
++  git(['commit', '--quiet', '-m', 'fixture baseline']);
++  const sourceCommit = git(['rev-parse', 'HEAD']);
++
++  const buildFiles = new Map([
++    ['apps/desktop/build/native-containment/aion-containment.exe', Buffer.from('fixture helper output')],
++    ['apps/desktop/build/native-containment/aion-containment-pin.node', Buffer.from('fixture pin output')],
++    ['apps/desktop/build/native-containment/process-runtime.mjs', Buffer.from('fixture runtime output')],
++    ['apps/desktop/build/update-worker/aion-update-worker.exe', Buffer.from('fixture worker output')],
++  ]);
++  const buildIdentity = new Map([...buildFiles].map(([relativePath, contents]) => [relativePath, {
++    sha256: digest(contents), sizeBytes: contents.length,
++  }]));
++  const bridgeBytes = await readFile(path.join(root, 'packages/capabilities/src/windows-capability-bridge.ps1'));
++  buildIdentity.set('packages/capabilities/src/windows-capability-bridge.ps1', {
++    sha256: digest(bridgeBytes), sizeBytes: bridgeBytes.length,
++  });
++  const helper = buildIdentity.get('apps/desktop/build/native-containment/aion-containment.exe');
++  const pin = buildIdentity.get('apps/desktop/build/native-containment/aion-containment-pin.node');
++  const runtime = buildIdentity.get('apps/desktop/build/native-containment/process-runtime.mjs');
++  const worker = buildIdentity.get('apps/desktop/build/update-worker/aion-update-worker.exe');
++  const bridge = buildIdentity.get('packages/capabilities/src/windows-capability-bridge.ps1');
++  const generatedFiles = new Map([
++    ['packages/capabilities/src/containment-integrity.generated.ts',
++      `export const CONTAINMENT_HELPER_SHA256 = '${helper.sha256}' as const;\nexport const CONTAINMENT_PIN_SHA256 = '${pin.sha256}' as const;\nexport const CONTAINMENT_RUNTIME_SHA256 = '${runtime.sha256}' as const;\n`],
++    ['apps/desktop/src/main/update-worker-integrity.generated.ts',
++      `export const UPDATE_WORKER_SHA256 = '${worker.sha256}' as const;\nexport const UPDATE_WORKER_PIN_SHA256 = '${pin.sha256}' as const;\nexport const UPDATE_WORKER_BUILD_ID = 'aion-update-worker-bootstrap-v1' as const;\nexport const UPDATE_WORKER_PROTOCOL = 1 as const;\n`],
++    ['packages/capabilities/src/windows-capability-integrity.generated.ts',
++      `// Generated by apps/desktop/scripts/write-capability-integrity.mjs.\nexport const WINDOWS_CAPABILITY_BRIDGE_SHA256 = '${bridge.sha256}' as const;\nexport const WINDOWS_CAPABILITY_BRIDGE_SIZE_BYTES = ${bridge.sizeBytes} as const;\n`],
++  ]);
++  for (const [relativePath, contents] of [...buildFiles, ...generatedFiles]) {
++    const filename = path.join(root, relativePath);
++    await mkdir(path.dirname(filename), { recursive: true });
++    await writeFile(filename, contents);
++  }
++
++  const version = '0.1.2-beta.1';
++  const outputDirectory = path.join(root, 'apps/desktop/dist/installers');
++  await mkdir(outputDirectory, { recursive: true });
++  const artifactName = `AION-MCP-Gateway-Update-${version}-win32-x64.zip`;
++  const artifactBytes = Buffer.from('synthetic service-compatible ZIP fixture');
++  await writeFile(path.join(outputDirectory, artifactName), artifactBytes);
++  const workingTreeChangesAtEvidence = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], {
++    cwd: root, encoding: 'utf8',
++  }).split('\0').filter(Boolean).sort();
++  await writeFile(path.join(outputDirectory, 'PROVENANCE.json'), `${JSON.stringify({
++    schemaVersion: 1,
++    product: 'aion-mcp-gateway',
++    version,
++    platform: 'win32',
++    arch: 'x64',
++    source: { repository: 'https://github.com/kobv99/AION-MCP-Gateway', commit: sourceCommit, dirty: false },
++    build: { workingTreeDirtyAtEvidence: workingTreeChangesAtEvidence.length > 0, workingTreeChangesAtEvidence },
++    updatePayload: { name: artifactName, sha256: digest(artifactBytes), sizeBytes: artifactBytes.length },
++  })}\n`);
++  return { root, outputDirectory, sourceCommit, git };
++}
++
++async function withGithubEnvironment(sourceCommit, callback) {
++  const names = ['GITHUB_ACTIONS', 'GITHUB_SHA', 'GITHUB_RUN_NUMBER', 'AION_SOURCE_DIRTY_AT_START'];
++  const previous = new Map(names.map((name) => [name, process.env[name]]));
++  process.env.GITHUB_ACTIONS = 'true';
++  process.env.GITHUB_SHA = sourceCommit;
++  process.env.GITHUB_RUN_NUMBER = '7';
++  process.env.AION_SOURCE_DIRTY_AT_START = '0';
++  try { return await callback(); }
++  finally {
++    for (const name of names) {
++      const value = previous.get(name);
++      if (value === undefined) delete process.env[name];
++      else process.env[name] = value;
++    }
++  }
++}
++
++test('builds unsigned V3 evidence after validating only native build-generated source changes', async (t) => {
++  const fixture = await generatedBuildFixture(t);
++  const generatedStatus = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], {
++    cwd: fixture.root, encoding: 'utf8',
++  }).split('\0').filter(Boolean).sort();
++  assert.deepEqual(generatedStatus, [
++    ' M apps/desktop/src/main/update-worker-integrity.generated.ts',
++    ' M packages/capabilities/src/containment-integrity.generated.ts',
++    ' M packages/capabilities/src/windows-capability-integrity.generated.ts',
++  ]);
++  await withGithubEnvironment(fixture.sourceCommit, async () => {
++    const result = await buildAionV3CiPayload({
++      repositoryRoot: fixture.root,
++      installerDirectory: fixture.outputDirectory,
++      nowSeconds: 1_800_000_000,
++    });
++    assert.equal(result.metadata.productionUsable, false);
++    assert.equal(result.metadata.generatedSourceMutationEvidence.cleanAtCheckout, true);
++    assert.equal(result.metadata.generatedSourceMutationEvidence.validatedAgainstBuildOutputs, true);
++    assert.equal(result.metadata.generatedSourceMutationEvidence.changedPaths.length, 3);
++    assert.deepEqual(result.metadata.generatedSourceMutationEvidence.generatedOutputs.map((item) => item.path),
++      result.metadata.generatedSourceMutationEvidence.changedPaths);
++    assert.equal(JSON.parse(await readFile(result.payloadPath, 'utf8')).sourceCommit, fixture.sourceCommit);
++  });
++});
++
++test('continues to reject source edits outside the validated generated-output set', async (t) => {
++  const fixture = await generatedBuildFixture(t);
++  await writeFile(path.join(fixture.root, 'package.json'), '{"version":"0.1.2-beta.2"}\n');
++  await withGithubEnvironment(fixture.sourceCommit, async () => {
++    await assert.rejects(buildAionV3CiPayload({
++      repositoryRoot: fixture.root,
++      installerDirectory: fixture.outputDirectory,
++      nowSeconds: 1_800_000_000,
++    }), /AION_CI_SOURCE_TREE_DIRTY/);
++  });
++});
+diff --git a/versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts b/versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts
+index fb7cf33..e9cc347 100644
+--- a/versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts
++++ b/versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts
+@@ -46,6 +46,24 @@ describe('Windows release trust evidence', () => {
+     expect(workflow).toContain("Add-Content -Path $env:GITHUB_ENV -Value 'LNWJUD_SOURCE_DIRTY_AT_START=0'");
+   });
+ 
++  it('captures a clean Candidate baseline and validates native-generated source mutations before unsigned V3 evidence', async () => {
++    const workflow = await readFile(path.resolve(repositoryRoot, '..', '..', '..', '.github', 'workflows', 'aion-v02-candidate-qualification.yml'), 'utf8');
++    const evidenceWriter = await readFile(path.join(desktopRoot, 'scripts', 'write-release-evidence.mjs'), 'utf8');
++    const payloadBuilder = await readFile(path.join(repositoryRoot, 'scripts', 'update-trust', 'build-aion-v3-ci-payload.mjs'), 'utf8');
++    const cleanCheckout = workflow.indexOf("throw 'AION_CANDIDATE_CHECKOUT_DIRTY'");
++    const baselineCapture = workflow.indexOf("Add-Content -Path $env:GITHUB_ENV -Value 'AION_SOURCE_DIRTY_AT_START=0'");
++    const nativeBuild = workflow.indexOf('- name: Build Candidate containment helper and update worker');
++
++    expect(cleanCheckout).toBeGreaterThanOrEqual(0);
++    expect(baselineCapture).toBeGreaterThan(cleanCheckout);
++    expect(baselineCapture).toBeLessThan(nativeBuild);
++    expect(evidenceWriter).toContain('process.env.AION_SOURCE_DIRTY_AT_START ?? process.env.LNWJUD_SOURCE_DIRTY_AT_START');
++    expect(evidenceWriter).toContain('workingTreeChangesAtEvidence');
++    expect(payloadBuilder).toContain('assertGeneratedChanges(status)');
++    expect(payloadBuilder).toContain('await validateGeneratedIdentitySources(root)');
++    expect(payloadBuilder).toContain('AION_CI_SOURCE_TREE_DIRTY');
++  });
++
+   it('renames the installed uninstaller to uninstall.exe and rewrites both uninstall registry commands', async () => {
+     const installer = await readFile(path.join(desktopRoot, 'build', 'installer.nsh'), 'utf8');
+ 

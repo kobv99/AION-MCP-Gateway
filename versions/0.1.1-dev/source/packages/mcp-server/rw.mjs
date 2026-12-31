@@ -3,6 +3,7 @@ import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {ToolRegistry} from './dist/tool-registry.js'
 import fs from 'node:fs'
 import path from 'node:path'
+const __dirname=import.meta.dirname
 import {createHash} from 'node:crypto'
 const registry=new ToolRegistry({}, {clientId:'aion-local',clientName:'AION'}, {codexToolsEnabled:false,hostMutationApprovalProvider:async()=>false})
 const root=path.resolve(__dirname,'../Workspace')

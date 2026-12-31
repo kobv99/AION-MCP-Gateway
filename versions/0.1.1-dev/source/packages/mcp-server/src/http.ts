@@ -24,7 +24,7 @@ import { ContextEconomyRuntime } from './context-economy.js';
 import { RunBudgetGuard } from './run-budget.js';
 import { PonytailActivationLedger } from './ponytail-runtime.js';
 import { createOriginPolicy, type OriginPolicy } from './origin-policy.js';
-import { APP_NAME, APP_VERSION } from '@aion/shared';
+import { APP_VERSION } from '@aion/shared';
 
 export const MAX_MCP_HTTP_BODY_BYTES = 1_048_576;
 export const AION_MCP_IDENTITY_PATH = '/_aion/identity';

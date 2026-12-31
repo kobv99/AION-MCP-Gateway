@@ -4,6 +4,7 @@ import {ToolRegistry} from './dist/tool-registry.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
+const __dirname=import.meta.dirname
 const registry=new ToolRegistry({}, {clientId:'aion-local',clientName:'AION'}, {codexToolsEnabled:false,hostMutationApprovalProvider:async()=>false})
 const root=path.resolve(__dirname,'../Workspace')
 const create=process.argv[2]==='--create-only'

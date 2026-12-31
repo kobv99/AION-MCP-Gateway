@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdtemp, open, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdtemp, open, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
   inspectUntrustedAionV3Receipt,
+  assertAionUpdatePathWithoutReparsePoints,
   runAionWindowsTransactionalHandoff,
   type AionWindowsTransactionalHandoffResult,
   type AionWindowsUpdateTransactionBridge,
@@ -220,16 +221,18 @@ async function downloadVerifiedArtifact(response: Response, destination: string,
   }
   if (total !== expectedSize) refuse('AION_UPDATE_RELEASE_ASSET_SIZE_MISMATCH');
   if (hash.digest('hex') !== expectedSha256) refuse('AION_UPDATE_RELEASE_ARTIFACT_DIGEST_MISMATCH');
-  const metadata = await lstat(destination);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || metadata.size !== expectedSize
-    || await realpath(destination) !== resolve(destination)) refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE');
+  try { await assertAionUpdatePathWithoutReparsePoints(destination, 'file'); }
+  catch { refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE'); }
+  const metadata = await lstat(destination).catch(() => refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE'));
+  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || metadata.size !== expectedSize) {
+    refuse('AION_UPDATE_RELEASE_ARTIFACT_UNSAFE');
+  }
 }
 
 async function assertOrdinaryDirectory(directory: string): Promise<void> {
   if (!isAbsolute(directory)) refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID');
-  const info = await lstat(directory).catch(() => null);
-  if (info === null || !info.isDirectory() || info.isSymbolicLink()
-    || await realpath(directory) !== resolve(directory)) refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID');
+  try { await assertAionUpdatePathWithoutReparsePoints(directory, 'directory'); }
+  catch { refuse('AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID'); }
 }
 
 /**

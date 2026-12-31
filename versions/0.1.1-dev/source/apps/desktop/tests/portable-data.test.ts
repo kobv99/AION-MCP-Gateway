@@ -11,7 +11,7 @@ it('exports offline metadata only',()=>{
  for(const locale of ['th','en']){
  data.catalog[locale]=defs.map(def=>{
  const d=catalogDefinitions[def.name];
- const copy=k=>resolveCatalogCopy(locale,k).replace(/lnwjud/gi,'AION');
+  const copy=(k: string): string => resolveCatalogCopy(locale,k).replace(/lnwjud/gi,'AION');
  return {name:def.name,category:d.category,origin:'lnwjud',title:copy(d.titleKey),shortDescription:copy(d.shortDescriptionKey),longDescription:copy(d.longDescriptionKey),declaredPermission:def.permission??'UNKNOWN',profileDecision:'DENY',riskMode:d.riskMode,readiness:'unknown',available:false,userPreference:'default',systemEligible:false,effectiveExposed:false,stale:true,checkedAt:null,supportsCancel:d.supportsCancel,supportsDryRun:d.supportsDryRun,requirements:[],remediationIds:[],inputSchema:null,searchText:[def.name,copy(d.titleKey),copy(d.shortDescriptionKey)]}
  })
  }

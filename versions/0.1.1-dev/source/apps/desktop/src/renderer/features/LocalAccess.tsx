@@ -343,10 +343,10 @@ export function LocalAccess({locale}:{locale:string}):ReactElement|null{
    if(active)setRoot(ws?.rootPath??'');
    if(active){setNames(info.names);setOutput(JSON.stringify(result,null,2))}
   }).catch(()=>{if(active)setOutput('STDIO unavailable')}).finally(()=>{if(active)setBusy(false)});
-  return ()=>{active=false};
+  return (): void => {active=false};
  },[api]);
  if(!api)return null;
- async function run(){
+  async function run(): Promise<void>{
   if(!api||busy)return;
   if(['finish_goal','hook_register','tool_schema_register','ecc_configure','ecc_memory_save','workspace_writer_lease_acquire','workspace_writer_lease_renew','workspace_writer_lease_release','cache_clear','cache_invalidate','run_goal','update_goal_plan','update_goal_acceptance','create_context_capsule','revise_goal_intent','record_delivery_receipt','advance_goal_iteration','checkpoint_goal','checkpoint_goal_engineering','session_checkpoint','edit_file','write_file','copy_file','workspace_index','workspace_index_watch','workspace_index_stop','move_file','apply_patch','restore_checkpoint'].includes(tool)&&!window.confirm(th?'ยืนยันเปลี่ยนข้อมูลใน AION?':'Change local AION data?'))return;
   setBusy(true);

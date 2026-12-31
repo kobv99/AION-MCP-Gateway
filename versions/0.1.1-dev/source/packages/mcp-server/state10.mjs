@@ -1,7 +1,8 @@
+import {randomUUID} from 'node:crypto'
 export async function stateTests(call,uid){
  const ws={workspaceId:'aion'}
  const check=(value,label)=>{if(!value)throw Error(label)}
- const path=uid+'.txt',destinationPath=uid+'.md',operationId=crypto.randomUUID()
+ const path=uid+'.txt',destinationPath=uid+'.md',operationId=randomUUID()
  await call('write_file',{...ws,path,operationId,content:'original'})
  check((await call('write_file_status',{...ws,operationId})).state==='succeeded','receipt')
  const edit=await call('edit_file',{...ws,path,oldText:'original',newText:'edited'})

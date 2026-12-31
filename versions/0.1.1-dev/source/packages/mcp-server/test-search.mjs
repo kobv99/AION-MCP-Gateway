@@ -34,7 +34,7 @@ for(const create of [true,false]){
  try{
  const r=await c.callTool({name,arguments:args})
  const text=r.content[0]?.text??''
- let v;try{v=JSON.parse(text)}catch{}
+  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
  if(name==='workspace_context')contextToken=v?.continuationToken
  if(name==='workspace_full_scan')scanToken=v?.continuationToken
  if(name==='read_file_page')token=v?.continuationToken

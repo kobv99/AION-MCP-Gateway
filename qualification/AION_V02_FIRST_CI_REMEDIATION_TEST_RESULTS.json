@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "candidateParent": "ca3168e1fbf7f5c9b710c2c3ad8e8d6efe7f02ff",
+  "sourceManifestSha256": "453b253e904ad1a2945a913ea1679015c141ce528a4605615b99467d1a2a78c8",
+  "sourceOverlaySha256": "ca0ca960590bb64dbf5b22971121b32e546b90141fc06e5824479299fc62e227",
+  "rootWorkflowSha256": "6b596e155d4f72b1d53f65fc8688112165c4cf977a53bf529bc2d0aeb324b7a5",
+  "historicalCi": {
+    "runId": 52859716597,
+    "commit": "ca3168e1fbf7f5c9b710c2c3ad8e8d6efe7f02ff",
+    "failedRequiredGates": [
+      "LINT",
+      "FOCUSED_REGRESSION",
+      "NATIVE_WORKER_TESTS",
+      "UNSIGNED_EVIDENCE"
+    ],
+    "releaseMetadataAndTrust": "PASS 215/215",
+    "windowsPackaging": "PASS",
+    "transactionalZip": "Built in the successful package:windows step and checked by release evidence. Its inner SHA-256 was not extracted from the uploaded archive.",
+    "unsignedV3Payload": "FAIL before payload creation",
+    "artifact": {
+      "id": 18289640059,
+      "name": "aion-v02-candidate-diagnostic-ca3168e1fbf7f5c9b710c2c3ad8e8d6efe7f02ff",
+      "archiveSizeBytes": 1183937127,
+      "archiveSha256": "b0796dcd7f26d361b368b5cefdeb793735bc952409b4c83ebd1f99443570b015",
+      "classification": "NON-QUALIFIED"
+    }
+  },
+  "actualLocalTests": [
+    {
+      "command": ".\\node_modules\\.bin\\eslint.cmd . --format json",
+      "status": "PASS",
+      "diagnostics": 0,
+      "previousDiagnostics": 61
+    },
+    {
+      "command": ".\\node_modules\\.bin\\tsc.cmd --build --pretty false",
+      "status": "PASS"
+    },
+    {
+      "command": "node --test apps/desktop/tests/aion-transactional-release-provider.node.test.mjs apps/desktop/tests/transactional-package-handoff.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "PASS",
+      "passed": 53,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "node --test scripts/update-trust/builder-control.test.mjs",
+      "status": "PASS",
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": ".\\node_modules\\.bin\\vitest.cmd run tests/packaging/windows-trust-evidence.test.ts --exclude=.local-artifacts/** --exclude=.worktrees/** --exclude=.superpowers/** --exclude=.kilo/**",
+      "status": "PASS",
+      "passed": 12,
+      "skipped": 2,
+      "failed": 0
+    },
+    {
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj --configuration Release --no-restore -- aion-authority-contract-tests",
+      "status": "PASS",
+      "assertions": 11
+    },
+    {
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj --configuration Release --no-restore -- aion-release-authorization-v3-tests",
+      "status": "PASS",
+      "assertions": 16
+    },
+    {
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj --configuration Release --no-restore -- aion-v3-service-admission-tests",
+      "status": "PASS",
+      "assertions": 28
+    },
+    {
+      "command": ".\\node_modules\\.bin\\tsc.cmd -p packages/process/tsconfig.json --pretty false",
+      "status": "PASS"
+    },
+    {
+      "command": "git diff --check HEAD",
+      "status": "PASS"
+    }
+  ],
+  "rootCauseAndRemediation": [
+    {
+      "gate": "AION_UPDATE_RELEASE_DOWNLOAD_ROOT_INVALID and AION_UPDATE_PACKAGE_REPARSE_POINT",
+      "rootCause": "Windows canonical path strings can differ by case or short-name spelling even when they identify the same ordinary file system object. The old equality check rejected valid roots before service tests ran.",
+      "remediation": "Permit canonical spelling differences only on Windows when volume and non-zero file identity match. Keep component-wise reparse-point checks and reject junctions.",
+      "verification": "Uppercase-path positive cases and junction negative cases passed in the 53-test focused suite."
+    },
+    {
+      "gate": "AION_RELEASE_AUTHORIZATION_SCHEMA_DIGEST_MISMATCH",
+      "rootCause": "The schema is digest-pinned, while Windows checkout line-ending conversion could produce different embedded bytes.",
+      "remediation": "Force LF checkout for the schema. The schema bytes and pinned SHA-256 are unchanged.",
+      "verification": "Native V3 worker test passed 16 assertions."
+    },
+    {
+      "gate": "AION_CI_SOURCE_TREE_DIRTY",
+      "rootCause": "Native and desktop build steps update tracked generated integrity identities after the exact-SHA clean checkout. The evidence writer also read a different baseline environment variable and trimmed status output.",
+      "remediation": "Capture the clean baseline before builds, record NUL-delimited status entries, validate the exact generated-file allowlist against built binaries and bridge bytes, and require the payload builder status to match the provenance status.",
+      "verification": "Synthetic payload-builder positive case passed. An unexpected package.json edit remained rejected."
+    },
+    {
+      "gate": "UNSIGNED_EVIDENCE",
+      "rootCause": "The payload step stopped at the dirty-source check before writing either unsigned V3 output.",
+      "remediation": "The existing builder now binds a test payload to the actual package digest and source revision after generated identity verification. Production usability remains false.",
+      "verification": "Synthetic builder test passed. Actual GitHub payload creation still needs a new CI run."
+    },
+    {
+      "gate": "LINT",
+      "rootCause": "61 source diagnostics were caused by missing function return annotations, missing ESM dirname or crypto imports, unused imports, and empty catches used for optional JSON parsing.",
+      "remediation": "Corrected the source declarations and retained intentional parse-failure handling with explanatory comments. No ESLint rule was disabled or ignored.",
+      "verification": "Full local ESLint run reported zero diagnostics."
+    }
+  ],
+  "qualificationBoundary": {
+    "syntheticIntegrationIsNotWindowsServiceEvidence": true,
+    "newCandidateInstallerBuilt": false,
+    "newCandidateTransactionalZipBuilt": false,
+    "newCandidateUnsignedV3PayloadBuilt": false,
+    "actualWindowsIpcTested": false,
+    "productionExecutionGate": false,
+    "desktopCoordinatorIntegrationFlag": false,
+    "releaseReadiness": "NOT READY"
+  }
+}

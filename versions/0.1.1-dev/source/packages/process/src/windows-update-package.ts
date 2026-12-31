@@ -206,7 +206,24 @@ async function assertNoReparsePath(pathname: string, expectedKind: 'file' | 'dir
   let canonical: string;
   try { canonical = await realpath(full); }
   catch { refuse('AION_UPDATE_PACKAGE_PATH_UNAVAILABLE'); }
-  if (normalizedPath(canonical) !== normalizedPath(full)) refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
+  if (normalizedPath(canonical) !== normalizedPath(full)) {
+    if (process.platform !== 'win32') refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
+    const identities = await Promise.all([
+      lstat(full, { bigint: true }),
+      lstat(canonical, { bigint: true }),
+    ]).catch(() => null);
+    if (identities === null) refuse('AION_UPDATE_PACKAGE_PATH_UNAVAILABLE');
+    const [originalIdentity, canonicalIdentity] = identities;
+    if (originalIdentity.dev !== canonicalIdentity.dev || originalIdentity.ino === 0n
+      || originalIdentity.ino !== canonicalIdentity.ino) refuse('AION_UPDATE_PACKAGE_REPARSE_POINT');
+  }
+}
+
+export async function assertAionUpdatePathWithoutReparsePoints(
+  pathname: string,
+  expectedKind: 'file' | 'directory',
+): Promise<void> {
+  await assertNoReparsePath(pathname, expectedKind);
 }
 
 async function copyAndVerify(sourcePath: string, destinationPath: string, expected: ReceiptIdentity): Promise<void> {

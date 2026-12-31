@@ -3,6 +3,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import fs from 'node:fs'
+import {randomUUID} from 'node:crypto'
 const dir=path.resolve(process.argv[2])
 const workspace=path.join(dir,'Workspace')
 if(!dir.includes('native-check-'))throw Error('isolated fixture expected')
@@ -38,7 +39,7 @@ for(const create of [true,false]){
  try{
  const r=await c.callTool({name,arguments:args})
  const text=r.content[0]?.text??''
- let v;try{v=JSON.parse(text)}catch{}
+  let v;try{v=JSON.parse(text)}catch{/* Plain-text tool responses have no continuation metadata. */}
  if(name==='workspace_context')contextToken=v?.continuationToken
  if(name==='workspace_full_scan')scanToken=v?.continuationToken
  if(name==='read_file_page')token=v?.continuationToken
@@ -64,7 +65,7 @@ for(const create of [true,false]){
  assert(r.isError,name)
  }
  }else assert(!names.includes('run_goal')&&!names.includes('workspace_writer_lease_acquire'))
- if(create)readArgs=await stateTests(stateCall,crypto.randomUUID())
+ if(create)readArgs=await stateTests(stateCall,randomUUID())
  else for(const [name,a] of Object.entries(readArgs))await stateCall(name,a)
  assert.deepEqual(Object.keys(out).sort(),names)
  assert(!names.includes('process_start')&&!names.includes('shell')&&!names.includes('delete_file'))

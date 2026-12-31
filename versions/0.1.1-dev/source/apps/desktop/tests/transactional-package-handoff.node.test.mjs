@@ -1,9 +1,9 @@
 /* global Buffer, URL */
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   AionUpdateServiceAdapter,
@@ -123,7 +123,8 @@ async function fixture(t, options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'aion-v3-handoff-test-'));
   t.after(async () => rm(root, { recursive: true, force: true }));
   const inputDirectory = join(root, 'release-source');
-  const stagingRoot = join(root, 'stage');
+  const stagingRootPath = join(root, 'stage');
+  const stagingRoot = process.platform === 'win32' ? stagingRootPath.toUpperCase() : stagingRootPath;
   await mkdir(inputDirectory);
   await mkdir(stagingRoot);
   const artifactBytes = Buffer.from('synthetic transactional ZIP payload bytes', 'utf8');
@@ -207,6 +208,15 @@ test('stages an exact V3 receipt plus existing transactional ZIP and drives the 
   assert.deepEqual(f.service.calls.map((call) => call.command), [
     'update_capabilities', 'update_prepare', 'update_execute', 'update_status',
   ]);
+});
+
+test('rejects a junctioned staging root before contacting the Service', async (t) => {
+  const f = await fixture(t);
+  const junction = join(dirname(f.request.stagingRoot), 'stage-junction');
+  await symlink(f.request.stagingRoot, junction, process.platform === 'win32' ? 'junction' : 'dir');
+  f.request.stagingRoot = junction;
+  await assert.rejects(runAionWindowsTransactionalHandoff(f.request), /AION_UPDATE_PACKAGE_REPARSE_POINT/);
+  assert.deepEqual(f.service.calls, []);
 });
 
 test('keeps the service unavailable path separate from the Electron installer', async (t) => {

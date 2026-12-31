@@ -46,6 +46,24 @@ describe('Windows release trust evidence', () => {
     expect(workflow).toContain("Add-Content -Path $env:GITHUB_ENV -Value 'LNWJUD_SOURCE_DIRTY_AT_START=0'");
   });
 
+  it('captures a clean Candidate baseline and validates native-generated source mutations before unsigned V3 evidence', async () => {
+    const workflow = await readFile(path.resolve(repositoryRoot, '..', '..', '..', '.github', 'workflows', 'aion-v02-candidate-qualification.yml'), 'utf8');
+    const evidenceWriter = await readFile(path.join(desktopRoot, 'scripts', 'write-release-evidence.mjs'), 'utf8');
+    const payloadBuilder = await readFile(path.join(repositoryRoot, 'scripts', 'update-trust', 'build-aion-v3-ci-payload.mjs'), 'utf8');
+    const cleanCheckout = workflow.indexOf("throw 'AION_CANDIDATE_CHECKOUT_DIRTY'");
+    const baselineCapture = workflow.indexOf("Add-Content -Path $env:GITHUB_ENV -Value 'AION_SOURCE_DIRTY_AT_START=0'");
+    const nativeBuild = workflow.indexOf('- name: Build Candidate containment helper and update worker');
+
+    expect(cleanCheckout).toBeGreaterThanOrEqual(0);
+    expect(baselineCapture).toBeGreaterThan(cleanCheckout);
+    expect(baselineCapture).toBeLessThan(nativeBuild);
+    expect(evidenceWriter).toContain('process.env.AION_SOURCE_DIRTY_AT_START ?? process.env.LNWJUD_SOURCE_DIRTY_AT_START');
+    expect(evidenceWriter).toContain('workingTreeChangesAtEvidence');
+    expect(payloadBuilder).toContain('assertGeneratedChanges(status)');
+    expect(payloadBuilder).toContain('await validateGeneratedIdentitySources(root)');
+    expect(payloadBuilder).toContain('AION_CI_SOURCE_TREE_DIRTY');
+  });
+
   it('renames the installed uninstaller to uninstall.exe and rewrites both uninstall registry commands', async () => {
     const installer = await readFile(path.join(desktopRoot, 'build', 'installer.nsh'), 'utf8');
 

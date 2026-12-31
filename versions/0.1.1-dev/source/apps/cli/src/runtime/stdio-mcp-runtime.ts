@@ -336,7 +336,7 @@ export function createStdioMcpRuntime(
     projectSnapshot: new ProjectSnapshotService(workspaceRepository, {
       projectService,
       gitService: options.portableAion ? {
-        async status(actor, id, signal) {
+        async status(actor, id, signal): Promise<Awaited<ReturnType<typeof gitService.status>>> {
           const current = await workspaceRepository.get(id);
           // A portable workspace cannot inherit a repository from its parent.
           if (current && !existsSync(path.join(current.realRootPath, '.git'))) {

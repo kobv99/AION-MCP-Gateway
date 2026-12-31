@@ -25,9 +25,14 @@ const githubSha = process.env.GITHUB_SHA?.trim();
 if (githubSha && githubSha.toLowerCase() !== commit.toLowerCase()) {
   throw new Error(`GITHUB_SHA does not match checked-out commit: github=${githubSha} git=${commit}`);
 }
-const workingTreeStatusAtEvidence = git(['status', '--porcelain=v1', '--untracked-files=normal']).trim();
-const sourceDirtyAtStart = parseSourceDirtyAtStart(process.env.LNWJUD_SOURCE_DIRTY_AT_START);
+const workingTreeStatusAtEvidence = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], {
+  cwd: repositoryRoot, encoding: 'utf8', windowsHide: true,
+});
+const sourceDirtyAtStart = parseSourceDirtyAtStart(process.env.AION_SOURCE_DIRTY_AT_START ?? process.env.LNWJUD_SOURCE_DIRTY_AT_START);
 const workingTreeDirtyAtEvidence = workingTreeStatusAtEvidence.length > 0;
+const workingTreeChangesAtEvidence = workingTreeStatusAtEvidence.length === 0
+  ? []
+  : workingTreeStatusAtEvidence.split('\0').filter(Boolean).sort();
 const dirty = sourceDirtyAtStart ?? workingTreeDirtyAtEvidence;
 
 const runtimeEvidence = JSON.parse(await readFile(runtimeEvidencePath, 'utf8'));
@@ -82,6 +87,7 @@ const provenance = {
     ...(windowsAuthenticode ? { windowsAuthenticode } : {}),
     ...(macSigning ? { macSigning } : {}),
     workingTreeDirtyAtEvidence,
+    workingTreeChangesAtEvidence,
   },
   capabilityBridge,
   containment,
