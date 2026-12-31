@@ -72,8 +72,10 @@ export async function verifyAionV3QualificationBundle({ repositoryRoot, installe
   if (containsProductionTrustField(payload) || payload?.signingKeyIdentity?.keyId !== 'ci-unsigned') {
     throw new Error('AION_CI_ARTIFACT_PAYLOAD_PRODUCTION_AUTHORITY_PRESENT');
   }
+  const actualZipSizeIsValid = Number.isSafeInteger(expectedZip.sizeBytes)
+    && expectedZip.sizeBytes > 0 && expectedZip.sizeBytes <= 2_147_483_648;
   if (artifact?.name !== expectedZipName || artifact?.sha256 !== expectedZip.sha256
-    || !Number.isSafeInteger(artifact?.sizeBytes) || artifact.sizeBytes !== expectedZip.sizeBytes) {
+    || !actualZipSizeIsValid || artifact?.sizeBytes !== String(expectedZip.sizeBytes)) {
     throw new Error('AION_CI_ARTIFACT_ZIP_BINDING_MISMATCH');
   }
   if (payload?.artifact?.name !== expectedZipName || payload?.artifact?.sha256 !== expectedZip.sha256
@@ -85,7 +87,8 @@ export async function verifyAionV3QualificationBundle({ repositoryRoot, installe
     || provenance?.version !== version || provenance?.platform !== 'win32' || provenance?.arch !== 'x64'
     || provenance?.source?.repository !== repositoryIdentity || provenance?.source?.commit !== expectedSourceCommit
     || provenance?.source?.dirty !== false || provenance?.updatePayload?.name !== expectedZipName
-    || provenance?.updatePayload?.sha256 !== expectedZip.sha256 || provenance?.updatePayload?.sizeBytes !== expectedZip.sizeBytes) {
+    || provenance?.updatePayload?.sha256 !== expectedZip.sha256
+    || provenance?.updatePayload?.sizeBytes !== String(expectedZip.sizeBytes)) {
     throw new Error('AION_CI_ARTIFACT_PROVENANCE_BINDING_INVALID');
   }
   if (expectedWorkflowRunId !== undefined && provenance?.build?.runId !== expectedWorkflowRunId) {

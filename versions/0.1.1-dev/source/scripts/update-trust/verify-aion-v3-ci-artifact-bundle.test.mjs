@@ -15,6 +15,7 @@ const version = '0.1.1-dev';
 const payloadName = 'AION-RELEASE-V3.payload.ci-unsigned.json';
 const metadataName = 'AION-RELEASE-V3.payload.ci-unsigned.meta.json';
 const digest = (value) => createHash('sha256').update(value).digest('hex');
+const syntheticZipByteLength = Buffer.byteLength('synthetic service-compatible ZIP');
 
 async function createBundle(t) {
   const repositoryRoot = await mkdtemp(path.join(os.tmpdir(), 'aion-v3-artifact-bundle-'));
@@ -31,11 +32,11 @@ async function createBundle(t) {
   for (const [name, bytes] of Object.entries(artifacts)) await writeFile(path.join(installerDirectory, name), bytes);
   const zipName = `AION-MCP-Gateway-Update-${version}-win32-x64.zip`;
   const zipBytes = artifacts[zipName];
-  const zipArtifact = { name: zipName, sha256: digest(zipBytes), sizeBytes: zipBytes.length };
+  const zipArtifact = { name: zipName, sha256: digest(zipBytes), sizeBytes: String(zipBytes.length) };
   const payload = createUnsignedAionV3CiPayload({
     version,
     sourceCommit,
-    artifact: zipArtifact,
+    artifact: { ...zipArtifact, sizeBytes: zipBytes.length },
     sequence: 42,
     nowSeconds: 1_800_000_000,
   });
@@ -77,12 +78,57 @@ async function createBundle(t) {
     `${digest(provenanceBytes)}  PROVENANCE.json`,
   ];
   await writeFile(path.join(installerDirectory, 'SHA256SUMS.txt'), `${sumLines.join('\n')}\n`);
-  return { repositoryRoot, installerDirectory };
+  return { repositoryRoot, installerDirectory, zipArtifact, zipBytes };
 }
 
 async function readMetadata(fixture) {
   const filename = path.join(fixture.installerDirectory, metadataName);
   return { filename, value: JSON.parse(await readFile(filename, 'utf8')) };
+}
+
+async function readProvenance(fixture) {
+  const filename = path.join(fixture.installerDirectory, 'PROVENANCE.json');
+  return { filename, value: JSON.parse(await readFile(filename, 'utf8')) };
+}
+
+async function writeProvenanceAndRefreshChecksums(fixture, update) {
+  const provenance = await readProvenance(fixture);
+  update(provenance.value);
+  const bytes = Buffer.from(`${JSON.stringify(provenance.value, null, 2)}\n`);
+  await writeFile(provenance.filename, bytes);
+  const checksumNames = [
+    `AION-MCP-Gateway-Setup-${version}.exe`,
+    `AION-MCP-Gateway-Portable-${version}.exe`,
+    `AION-MCP-Gateway-Update-${version}-win32-x64.zip`,
+    'PROVENANCE.json',
+  ];
+  const sumLines = await Promise.all(checksumNames.map(async (name) => {
+    const fileBytes = await readFile(path.join(fixture.installerDirectory, name));
+    return `${digest(fileBytes)}  ${name}`;
+  }));
+  await writeFile(path.join(fixture.installerDirectory, 'SHA256SUMS.txt'), `${sumLines.join('\n')}\n`);
+}
+
+function invalidZipSizeCases(expectedSize) {
+  const expected = BigInt(expectedSize);
+  return [
+    ['wrong size', String(expected + 1n)],
+    ['wrong JSON type number', Number(expectedSize)],
+    ['wrong JSON type object', { sizeBytes: expectedSize }],
+    ['leading zero', `0${expectedSize}`],
+    ['trailing whitespace', `${expectedSize} `],
+    ['leading whitespace', ` ${expectedSize}`],
+    ['decimal fraction', `${expectedSize}.0`],
+    ['scientific notation', `${expectedSize}e0`],
+    ['negative value', `-${expectedSize}`],
+    ['zero', '0'],
+    ['empty string', ''],
+    ['null', null],
+    ['boolean', false],
+    ['value above safe integer range', String(BigInt(Number.MAX_SAFE_INTEGER) + 1n)],
+    ['value above artifact size limit', '2147483649'],
+    ['missing field', undefined],
+  ];
 }
 
 test('both Candidate artifact uploads include exact unsigned V3 payload and metadata paths', async () => {
@@ -155,13 +201,82 @@ test('rejects a transactional ZIP digest or size mismatch', async (t) => {
       const fixture = await createBundle(subtest);
       const metadata = await readMetadata(fixture);
       if (mismatch === 'digest') metadata.value.artifact.sha256 = '0'.repeat(64);
-      else metadata.value.artifact.sizeBytes += 1;
+      else metadata.value.artifact.sizeBytes = String(Number(metadata.value.artifact.sizeBytes) + 1);
       await writeFile(metadata.filename, `${JSON.stringify(metadata.value, null, 2)}\n`);
       await assert.rejects(verifyAionV3QualificationBundle({
         ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
       }), /AION_CI_ARTIFACT_ZIP_BINDING_MISMATCH/);
     });
   }
+});
+
+test('rejects noncanonical metadata ZIP size serializations at the metadata binding guard', async (t) => {
+  for (const [name, value] of invalidZipSizeCases(String(syntheticZipByteLength))) {
+    await t.test(name, async (subtest) => {
+      const fixture = await createBundle(subtest);
+      const metadata = await readMetadata(fixture);
+      if (value === undefined) delete metadata.value.artifact.sizeBytes;
+      else metadata.value.artifact.sizeBytes = value;
+      await writeFile(metadata.filename, `${JSON.stringify(metadata.value, null, 2)}\n`);
+      await assert.rejects(verifyAionV3QualificationBundle({
+        ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
+      }), /AION_CI_ARTIFACT_ZIP_BINDING_MISMATCH/);
+    });
+  }
+});
+
+test('rejects noncanonical provenance ZIP size serializations at the provenance binding guard', async (t) => {
+  for (const [name, value] of invalidZipSizeCases(String(syntheticZipByteLength))) {
+    await t.test(name, async (subtest) => {
+      const fixture = await createBundle(subtest);
+      await writeProvenanceAndRefreshChecksums(fixture, (provenance) => {
+        if (value === undefined) delete provenance.updatePayload.sizeBytes;
+        else provenance.updatePayload.sizeBytes = value;
+      });
+      await assert.rejects(verifyAionV3QualificationBundle({
+        ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
+      }), /AION_CI_ARTIFACT_PROVENANCE_BINDING_INVALID/);
+    });
+  }
+});
+
+test('accepts actual unsigned V3 builder output with producer-shaped canonical ZIP size strings', async (t) => {
+  const fixture = await createBundle(t);
+  const payload = JSON.parse(await readFile(path.join(fixture.installerDirectory, payloadName), 'utf8'));
+  const metadata = await readMetadata(fixture);
+  const provenance = await readProvenance(fixture);
+  assert.equal(payload.artifact.sizeBytes, String(fixture.zipBytes.length));
+  assert.equal(metadata.value.artifact.sizeBytes, String(fixture.zipBytes.length));
+  assert.equal(provenance.value.updatePayload.sizeBytes, String(fixture.zipBytes.length));
+  assert.equal(typeof provenance.value.artifacts[0].sizeBytes, 'number');
+  const result = await verifyAionV3QualificationBundle({
+    ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
+  });
+  assert.equal(result.status, 'verified');
+});
+
+test('rejects an executable size type change without confusing it with ZIP size serialization', async (t) => {
+  const fixture = await createBundle(t);
+  await writeProvenanceAndRefreshChecksums(fixture, (provenance) => {
+    provenance.artifacts[0].sizeBytes = String(provenance.artifacts[0].sizeBytes);
+  });
+  await assert.rejects(verifyAionV3QualificationBundle({
+    ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
+  }), /AION_CI_ARTIFACT_PROVENANCE_EXECUTABLE_MISMATCH/);
+});
+
+test('rejects a payload ZIP binding mismatch after refreshing its canonical payload digest', async (t) => {
+  const fixture = await createBundle(t);
+  const payloadPath = path.join(fixture.installerDirectory, payloadName);
+  const payload = JSON.parse(await readFile(payloadPath, 'utf8'));
+  payload.artifact.sizeBytes = String(Number(payload.artifact.sizeBytes) + 1);
+  await writeFile(payloadPath, `${JSON.stringify(payload, null, 2)}\n`);
+  const metadata = await readMetadata(fixture);
+  metadata.value.payloadSha256 = digest(JSON.stringify(payload));
+  await writeFile(metadata.filename, `${JSON.stringify(metadata.value, null, 2)}\n`);
+  await assert.rejects(verifyAionV3QualificationBundle({
+    ...fixture, expectedSourceCommit: sourceCommit, expectedWorkflowRunId: workflowRunId,
+  }), /AION_CI_ARTIFACT_PAYLOAD_ZIP_BINDING_MISMATCH/);
 });
 
 test('rejects a source commit mismatch across the payload bundle', async (t) => {
