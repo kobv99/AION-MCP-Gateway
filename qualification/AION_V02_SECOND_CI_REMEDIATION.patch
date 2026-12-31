@@ -1,0 +1,389 @@
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
+index e935abe..c9e0804 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs
+@@ -82,7 +82,7 @@ async function sha256File(filename) {
+   return hash.digest('hex');
+ }
+ 
+-export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory, nowSeconds = Math.floor(Date.now() / 1000) }) {
++export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory, nowSeconds = Math.floor(Date.now() / 1000), onDiagnostic }) {
+   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('AION_CI_UNSIGNED_PAYLOAD_GITHUB_RUN_REQUIRED');
+   const root = path.resolve(repositoryRoot);
+   const outputDirectory = path.resolve(installerDirectory);
+@@ -98,9 +98,17 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
+   const statusEntries = status.split('\0').filter(Boolean).sort();
+   const generatedSourcePaths = statusEntries.map((entry) => entry.slice(3)).sort();
+   try { assertGeneratedChanges(status); }
+-  catch { throw new Error('AION_CI_SOURCE_TREE_DIRTY'); }
++  catch (error) {
++    onDiagnostic?.({ schemaVersion: 1, code: 'AION_CI_SOURCE_TREE_DIRTY', stage: 'source_tree_status',
++      diagnostics: Array.isArray(error?.diagnostics) ? error.diagnostics : [] });
++    throw new Error('AION_CI_SOURCE_TREE_DIRTY');
++  }
+   try { await validateGeneratedIdentitySources(root); }
+-  catch { throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH'); }
++  catch (error) {
++    onDiagnostic?.({ schemaVersion: 1, code: 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH', stage: 'generated_identity_validation',
++      diagnostics: Array.isArray(error?.diagnostics) ? error.diagnostics : [] });
++    throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
++  }
+   const provenance = JSON.parse(await readFile(path.join(outputDirectory, 'PROVENANCE.json'), 'utf8'));
+   const provenanceStatus = provenance?.build?.workingTreeChangesAtEvidence;
+   if (!Array.isArray(provenanceStatus) || provenanceStatus.length !== statusEntries.length
+@@ -159,6 +167,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLTo
+   const installerDirectory = process.env.AION_RELEASE_INSTALLER_DIRECTORY?.trim()
+     ? path.resolve(process.env.AION_RELEASE_INSTALLER_DIRECTORY)
+     : path.join(repositoryRoot, 'apps/desktop/dist/installers');
+-  const result = await buildAionV3CiPayload({ repositoryRoot, installerDirectory });
++  const result = await buildAionV3CiPayload({ repositoryRoot, installerDirectory,
++    onDiagnostic: (diagnostic) => process.stderr.write(`${JSON.stringify(diagnostic)}\n`) });
+   process.stdout.write(`${JSON.stringify({ ...result.metadata, payloadPath: path.basename(result.payloadPath), metadataPath: path.basename(result.metadataPath) })}\n`);
+ }
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+index 5cae6ff..5296f55 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+@@ -1,4 +1,5 @@
+ import assert from 'node:assert/strict';
++import { Buffer } from 'node:buffer';
+ import { execFileSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+@@ -151,6 +152,7 @@ test('builds unsigned V3 evidence after validating only native build-generated s
+       repositoryRoot: fixture.root,
+       installerDirectory: fixture.outputDirectory,
+       nowSeconds: 1_800_000_000,
++      onDiagnostic: (diagnostic) => t.diagnostic(`AION_CI_DIAGNOSTIC=${JSON.stringify(diagnostic)}`),
+     });
+     assert.equal(result.metadata.productionUsable, false);
+     assert.equal(result.metadata.generatedSourceMutationEvidence.cleanAtCheckout, true);
+@@ -164,12 +166,73 @@ test('builds unsigned V3 evidence after validating only native build-generated s
+ 
+ test('continues to reject source edits outside the validated generated-output set', async (t) => {
+   const fixture = await generatedBuildFixture(t);
+-  await writeFile(path.join(fixture.root, 'package.json'), '{"version":"0.1.2-beta.2"}\n');
++  await writeFile(path.join(fixture.root, 'package.json'), '{"fixtureCredential":"diagnostic-must-not-print"}\n');
+   await withGithubEnvironment(fixture.sourceCommit, async () => {
++    const emitted = [];
+     await assert.rejects(buildAionV3CiPayload({
+       repositoryRoot: fixture.root,
+       installerDirectory: fixture.outputDirectory,
+       nowSeconds: 1_800_000_000,
+-    }), /AION_CI_SOURCE_TREE_DIRTY/);
++      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
++    }), (error) => {
++      assert.equal(error.message, 'AION_CI_SOURCE_TREE_DIRTY');
++      return true;
++    });
++    assert.equal(emitted.length, 1);
++    assert.equal(emitted[0].code, 'AION_CI_SOURCE_TREE_DIRTY');
++    const unexpected = emitted[0].diagnostics.find((item) => item.path === 'package.json');
++    assert.deepEqual(unexpected, { path: 'package.json', validationFailureCategory: 'modified',
++      gitStatus: ' M', expectedStatus: null, expectedIdentity: 'unchanged at checked-out HEAD',
++      actualIdentity: { category: 'modified', gitStatus: ' M' }, generatedOutputOrigin: null, allowlistDecision: 'deny' });
++    assert.equal(emitted[0].diagnostics.filter((item) => item.allowlistDecision === 'deny').length, 1);
++    assert.equal(JSON.stringify(emitted).includes('diagnostic-must-not-print'), false);
++  });
++});
++
++test('reports generated identity mismatch path and digests while preserving the original CI failure code', async (t) => {
++  const fixture = await generatedBuildFixture(t);
++  const relativePath = 'packages/capabilities/src/containment-integrity.generated.ts';
++  await writeFile(path.join(fixture.root, relativePath), 'export const CONTAINMENT_HELPER_SHA256 = \'wrong\';\n');
++  await withGithubEnvironment(fixture.sourceCommit, async () => {
++    const emitted = [];
++    await assert.rejects(buildAionV3CiPayload({
++      repositoryRoot: fixture.root,
++      installerDirectory: fixture.outputDirectory,
++      nowSeconds: 1_800_000_000,
++      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
++    }), (error) => {
++      assert.equal(error.message, 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
++      return true;
++    });
++    assert.equal(emitted[0].code, 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
++    assert.deepEqual(emitted[0].diagnostics[0], {
++      path: relativePath,
++      validationFailureCategory: 'generated_identity_mismatch',
++      expectedDigest: emitted[0].diagnostics[0].expectedDigest,
++      actualDigest: emitted[0].diagnostics[0].actualDigest,
++      expectedSizeBytes: emitted[0].diagnostics[0].expectedSizeBytes,
++      actualSizeBytes: Buffer.byteLength('export const CONTAINMENT_HELPER_SHA256 = \'wrong\';\n'),
++      actualRawDigest: emitted[0].diagnostics[0].actualRawDigest,
++      generatedOutputOrigin: 'apps/desktop/scripts/prepare-containment-runtime.mjs',
++      allowlistDecision: 'content_check_failed',
++    });
++    assert.match(emitted[0].diagnostics[0].expectedDigest, /^[a-f0-9]{64}$/);
++    assert.match(emitted[0].diagnostics[0].actualDigest, /^[a-f0-9]{64}$/);
++    assert.equal(JSON.stringify(emitted).includes('wrong'), false);
++  });
++});
++
++test('refuses a non-clean checkout baseline before evaluating generated-output exceptions', async (t) => {
++  const fixture = await generatedBuildFixture(t);
++  await withGithubEnvironment(fixture.sourceCommit, async () => {
++    process.env.AION_SOURCE_DIRTY_AT_START = '1';
++    const emitted = [];
++    await assert.rejects(buildAionV3CiPayload({
++      repositoryRoot: fixture.root,
++      installerDirectory: fixture.outputDirectory,
++      nowSeconds: 1_800_000_000,
++      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
++    }), /AION_CI_SOURCE_BASELINE_NOT_CLEAN/);
++    assert.deepEqual(emitted, []);
+   });
+ });
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs b/versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs
+index a6feb0e..c0c6520 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs
+@@ -1,5 +1,7 @@
+ import { execFileSync, spawnSync } from 'node:child_process';
+-import { appendFile, copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
++import { Buffer } from 'node:buffer';
++import { createHash } from 'node:crypto';
++import { appendFile, copyFile, lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
+ import { constants } from 'node:fs';
+ import path from 'node:path';
+ import process from 'node:process';
+@@ -10,8 +12,92 @@ import { readBoundedFile } from './verify-build-evidence.mjs';
+ const repository = 'engasnm111/lnwjud';
+ const generatedFiles = new Set(['packages/capabilities/src/containment-integrity.generated.ts',
+   'packages/capabilities/src/windows-capability-integrity.generated.ts', 'apps/desktop/src/main/update-worker-integrity.generated.ts']);
++const generatedProducers = new Map([
++  ['packages/capabilities/src/containment-integrity.generated.ts', 'apps/desktop/scripts/prepare-containment-runtime.mjs'],
++  ['packages/capabilities/src/windows-capability-integrity.generated.ts', 'apps/desktop/scripts/write-capability-integrity.mjs'],
++  ['apps/desktop/src/main/update-worker-integrity.generated.ts', 'apps/desktop/scripts/prepare-update-worker.mjs'],
++]);
+ const controlRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+-function refuse() { throw new Error('UPDATE_BUILDER_EVIDENCE_REFUSED'); }
++function refuse(diagnostics) {
++  const error = new Error('UPDATE_BUILDER_EVIDENCE_REFUSED');
++  if (diagnostics !== undefined) error.diagnostics = diagnostics;
++  throw error;
++}
++
++function statusCategory(status) {
++  if (status === '??') return 'untracked';
++  if (status.includes('R')) return 'renamed';
++  if (status.includes('C')) return 'copied';
++  if (status.includes('D')) return 'deleted';
++  if (status.includes('A')) return 'added';
++  if (status.includes('U')) return 'conflicted';
++  if (status.includes('M')) return status[0] === ' ' ? 'modified' : 'staged_or_mixed';
++  return 'unsupported_status';
++}
++
++function safeErrorCode(error) {
++  if (typeof error?.message === 'string' && /^[A-Z][A-Z0-9_]{0,79}$/.test(error.message)) return error.message;
++  if (typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)) return error.code;
++  return 'FILE_VALIDATION_FAILED';
++}
++
++async function pathValidationEvidence(filename, maximum) {
++  const resolved = path.resolve(filename);
++  let info;
++  try { info = await lstat(resolved); }
++  catch (error) { return { exists: false, inspectionErrorCode: safeErrorCode(error) }; }
++  let canonicalPathStatus = 'inspection_failed';
++  let canonicalInspectionErrorCode;
++  try {
++    const canonical = await realpath(resolved);
++    canonicalPathStatus = canonical === resolved ? 'exact_match'
++      : process.platform === 'win32' && canonical.toLowerCase() === resolved.toLowerCase() ? 'case_only_mismatch' : 'different_path';
++  } catch (error) { canonicalInspectionErrorCode = safeErrorCode(error); }
++  return { exists: true, regularFile: info.isFile(), symbolicLink: info.isSymbolicLink(), hardLinkCount: info.nlink,
++    sizeBytes: info.size, sizeLimitPassed: BigInt(info.size) <= maximum, canonicalPathStatus,
++    ...(canonicalInspectionErrorCode === undefined ? {} : { canonicalInspectionErrorCode }) };
++}
++
++export function inspectGeneratedChanges(status) {
++  if (typeof status !== 'string') {
++    return [{ path: '<invalid-status>', validationFailureCategory: 'malformed_status', gitStatus: null,
++      expectedStatus: null, expectedIdentity: 'valid NUL-delimited Git porcelain status', actualIdentity: 'invalid status value',
++      generatedOutputOrigin: null, allowlistDecision: 'deny' }];
++  }
++  const entries = status.split('\0');
++  if (entries.at(-1) === '') entries.pop();
++  const diagnostics = [];
++  for (let index = 0; index < entries.length; index += 1) {
++    const entry = entries[index];
++    if (entry.length < 4 || entry[2] !== ' ') {
++      diagnostics.push({ path: '<malformed-status-entry>', validationFailureCategory: 'malformed_status',
++        gitStatus: null, expectedStatus: null, expectedIdentity: 'valid Git porcelain status record', actualIdentity: 'malformed status record',
++        generatedOutputOrigin: null, allowlistDecision: 'deny' });
++      continue;
++    }
++    const gitStatus = entry.slice(0, 2);
++    const relativePath = entry.slice(3);
++    const renamedOrCopied = gitStatus.includes('R') || gitStatus.includes('C');
++    const previousPath = renamedOrCopied ? entries[index + 1] : undefined;
++    if (renamedOrCopied && previousPath !== undefined) index += 1;
++    const generatedOutputOrigin = generatedProducers.get(relativePath) ?? null;
++    const allowed = gitStatus === ' M' && generatedFiles.has(relativePath);
++    const category = allowed ? 'allowlisted_generated_identity_change' : statusCategory(gitStatus);
++    diagnostics.push({ path: relativePath || '<empty-relative-path>',
++      ...(renamedOrCopied && previousPath !== undefined ? { previousPath } : {}),
++      validationFailureCategory: category, gitStatus,
++      expectedStatus: generatedFiles.has(relativePath) ? ' M' : null,
++      expectedIdentity: generatedFiles.has(relativePath) ? 'content derived from the pinned build inputs' : 'unchanged at checked-out HEAD',
++      actualIdentity: { category: statusCategory(gitStatus), gitStatus },
++      generatedOutputOrigin, allowlistDecision: allowed ? 'allow' : 'deny' });
++    if (renamedOrCopied && previousPath === undefined) {
++      diagnostics.push({ path: relativePath || '<empty-relative-path>', validationFailureCategory: 'malformed_rename_status',
++        gitStatus, expectedStatus: null, expectedIdentity: 'complete rename/copy status with source and destination paths',
++        actualIdentity: 'missing counterpart path', generatedOutputOrigin, allowlistDecision: 'deny' });
++    }
++  }
++  return diagnostics;
++}
+ 
+ export function builderContext(environment, credentialless = false) {
+   if (environment.GITHUB_ACTIONS !== 'true' || environment.GITHUB_REPOSITORY !== repository || environment.GITHUB_EVENT_NAME !== 'push'
+@@ -34,13 +120,26 @@ export function windowsPowerShell51Environment(environment, workspace) {
+ }
+ 
+ export function assertGeneratedChanges(status) {
+-  for (const entry of status.split('\0').filter(Boolean)) {
+-    if (!entry.startsWith(' M ') || !generatedFiles.has(entry.slice(3))) refuse();
+-  }
++  const diagnostics = inspectGeneratedChanges(status);
++  if (diagnostics.some((item) => item.allowlistDecision !== 'allow')) refuse(diagnostics);
+ }
+ 
+ export async function validateGeneratedIdentitySources(source) {
+-  const read = (relative, maximum) => readBoundedFile(path.join(source, relative), maximum);
++  const read = async (relative, maximum) => {
++    try { return await readBoundedFile(path.join(source, relative), maximum); }
++    catch (error) {
++      const code = safeErrorCode(error);
++      const validationFailureCategory = code === 'ENOENT' ? 'missing_file'
++        : code === 'ELOOP' ? 'reparse_or_symlink_rejected'
++          : code === 'RELEASE_INPUT_CHANGED' ? 'file_changed_during_validation'
++            : code === 'RELEASE_INPUT_INVALID' ? 'unsafe_or_invalid_file'
++              : code === 'EACCES' || code === 'EPERM' ? 'access_denied' : 'file_read_failed';
++      refuse([{ path: relative, validationFailureCategory, errorCode: code,
++        expectedIdentity: 'ordinary build input with a bounded SHA-256 identity', actualIdentity: null,
++        pathValidationEvidence: await pathValidationEvidence(path.join(source, relative), maximum),
++        generatedOutputOrigin: null, allowlistDecision: 'not_applicable' }]);
++    }
++  };
+   const helper = await read('apps/desktop/build/native-containment/aion-containment.exe', 268435456n);
+   const pin = await read('apps/desktop/build/native-containment/aion-containment-pin.node', 16777216n);
+   const runtime = await read('apps/desktop/build/native-containment/process-runtime.mjs', 16777216n);
+@@ -55,8 +154,28 @@ export async function validateGeneratedIdentitySources(source) {
+       `// Generated by apps/desktop/scripts/write-capability-integrity.mjs.\nexport const WINDOWS_CAPABILITY_BRIDGE_SHA256 = '${bridge.sha256}' as const;\nexport const WINDOWS_CAPABILITY_BRIDGE_SIZE_BYTES = ${bridge.sizeBytes} as const;\n`,
+   };
+   for (const [relative, text] of Object.entries(expected)) {
+-    const actual = await read(relative, 16384n);
+-    if (actual.bytes.toString('utf8').replaceAll('\r\n', '\n') !== text) refuse();
++    let actual;
++    try { actual = await readBoundedFile(path.join(source, relative), 16384n); }
++    catch (error) {
++      const code = safeErrorCode(error);
++      const validationFailureCategory = code === 'ENOENT' ? 'missing_generated_identity'
++        : code === 'ELOOP' ? 'generated_identity_reparse_or_symlink_rejected'
++          : code === 'RELEASE_INPUT_CHANGED' ? 'generated_identity_changed_during_validation'
++            : code === 'RELEASE_INPUT_INVALID' ? 'generated_identity_file_unsafe_or_invalid'
++              : 'generated_identity_read_failed';
++      refuse([{ path: relative, validationFailureCategory, errorCode: code,
++        expectedDigest: createHash('sha256').update(text, 'utf8').digest('hex'), actualDigest: null,
++        expectedSizeBytes: Buffer.byteLength(text, 'utf8'), actualSizeBytes: null,
++        pathValidationEvidence: await pathValidationEvidence(path.join(source, relative), 16384n),
++        generatedOutputOrigin: generatedProducers.get(relative) ?? null, allowlistDecision: 'content_check_required' }]);
++    }
++    const normalizedText = actual.bytes.toString('utf8').replaceAll('\r\n', '\n');
++    const expectedDigest = createHash('sha256').update(text, 'utf8').digest('hex');
++    const actualDigest = createHash('sha256').update(normalizedText, 'utf8').digest('hex');
++    if (normalizedText !== text) refuse([{ path: relative, validationFailureCategory: 'generated_identity_mismatch',
++      expectedDigest, actualDigest, expectedSizeBytes: Buffer.byteLength(text, 'utf8'), actualSizeBytes: Number(actual.sizeBytes),
++      actualRawDigest: actual.sha256, generatedOutputOrigin: generatedProducers.get(relative) ?? null,
++      allowlistDecision: 'content_check_failed' }]);
+   }
+ }
+ 
+diff --git a/versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs b/versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs
+index af303f5..12b4029 100644
+--- a/versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs
++++ b/versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs
+@@ -10,7 +10,7 @@ import process from 'node:process';
+ import { URL } from 'node:url';
+ import vm from 'node:vm';
+ import { TextDecoder } from 'node:util';
+-import { assertGeneratedChanges, builderContext, inspectSubjectDirectory, validateGeneratedIdentitySources, validateProvenance,
++import { assertGeneratedChanges, builderContext, inspectGeneratedChanges, inspectSubjectDirectory, validateGeneratedIdentitySources, validateProvenance,
+   windowsPowerShell51Environment } from './builder-control.mjs';
+ 
+ const workflow = (await readFile(new URL('../../.github/workflows/update-package-builder.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
+@@ -156,6 +156,34 @@ test('post-build source changes permit only enumerated unstaged generated identi
+     'M  packages/capabilities/src/containment-integrity.generated.ts\0', ' R old\0new\0']) assert.throws(() => assertGeneratedChanges(status));
+ });
+ 
++test('generated-change diagnostics distinguish status classes without weakening the exact allowlist', () => {
++  const allowed = inspectGeneratedChanges(' M packages/capabilities/src/containment-integrity.generated.ts\0');
++  assert.deepEqual(allowed, [{ path: 'packages/capabilities/src/containment-integrity.generated.ts',
++    validationFailureCategory: 'allowlisted_generated_identity_change', gitStatus: ' M', expectedStatus: ' M',
++    expectedIdentity: 'content derived from the pinned build inputs', actualIdentity: { category: 'modified', gitStatus: ' M' },
++    generatedOutputOrigin: 'apps/desktop/scripts/prepare-containment-runtime.mjs', allowlistDecision: 'allow' }]);
++  const cases = [
++    [' M package.json\0', 'modified', 'package.json'],
++    ['?? unexpected-source.ts\0', 'untracked', 'unexpected-source.ts'],
++    [' D packages/capabilities/src/containment-integrity.generated.ts\0', 'deleted', 'packages/capabilities/src/containment-integrity.generated.ts'],
++    [' A packages/capabilities/src/containment-integrity.generated.ts\0', 'added', 'packages/capabilities/src/containment-integrity.generated.ts'],
++    ['R  new-name.ts\0old-name.ts\0', 'renamed', 'new-name.ts'],
++    ['C  copied-name.ts\0source-name.ts\0', 'copied', 'copied-name.ts'],
++  ];
++  for (const [status, category, relativePath] of cases) {
++    const [diagnostic] = inspectGeneratedChanges(status);
++    assert.equal(diagnostic.validationFailureCategory, category);
++    assert.equal(diagnostic.path, relativePath);
++    assert.equal(diagnostic.allowlistDecision, 'deny');
++    assert.throws(() => assertGeneratedChanges(status), (error) => {
++      assert.equal(error.message, 'UPDATE_BUILDER_EVIDENCE_REFUSED');
++      assert.deepEqual(error.diagnostics, [diagnostic]);
++      return true;
++    });
++  }
++  assert.equal(inspectGeneratedChanges('bad entry\0')[0].validationFailureCategory, 'malformed_status');
++});
++
+ test('generated source allowance requires exact independent derivation and cannot hide executable source injection', async () => {
+   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'lnwjud-builder-generated-')));
+   try {
+@@ -173,9 +201,33 @@ test('generated source allowance requires exact independent derivation and canno
+     await validateGeneratedIdentitySources(directory);
+     for (const [filename, text] of Object.entries(generated)) {
+       await writeFile(path.join(directory, filename), text + 'process.exit(0);\n');
+-      await assert.rejects(validateGeneratedIdentitySources(directory)); await writeFile(path.join(directory, filename), text);
++      await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
++        assert.equal(error.message, 'UPDATE_BUILDER_EVIDENCE_REFUSED');
++        assert.equal(error.diagnostics[0].path, filename);
++        assert.equal(error.diagnostics[0].validationFailureCategory, 'generated_identity_mismatch');
++        assert.match(error.diagnostics[0].expectedDigest, /^[a-f0-9]{64}$/);
++        assert.match(error.diagnostics[0].actualDigest, /^[a-f0-9]{64}$/);
++        assert.equal(JSON.stringify(error.diagnostics).includes('process.exit'), false);
++        return true;
++      });
++      await writeFile(path.join(directory, filename), text);
+     }
+-    await writeFile(path.join(directory, files[0]), 'changed stage identity'); await assert.rejects(validateGeneratedIdentitySources(directory));
++    await writeFile(path.join(directory, files[0]), 'changed stage identity');
++    await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
++      assert.equal(error.diagnostics[0].path, 'packages/capabilities/src/containment-integrity.generated.ts');
++      assert.equal(error.diagnostics[0].validationFailureCategory, 'generated_identity_mismatch');
++      return true;
++    });
++    await writeFile(path.join(directory, files[0]), 'apps/desktop/build/native-containment/aion-containment.exe');
++    const generatedPath = 'packages/capabilities/src/containment-integrity.generated.ts';
++    await rm(path.join(directory, generatedPath));
++    await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
++      assert.equal(error.diagnostics[0].path, generatedPath);
++      assert.equal(error.diagnostics[0].validationFailureCategory, 'missing_generated_identity');
++      assert.equal(error.diagnostics[0].errorCode, 'ENOENT');
++      assert.deepEqual(error.diagnostics[0].pathValidationEvidence, { exists: false, inspectionErrorCode: 'ENOENT' });
++      return true;
++    });
+   } finally { await rm(directory, { recursive: true, force: true }); }
+ });
+ 

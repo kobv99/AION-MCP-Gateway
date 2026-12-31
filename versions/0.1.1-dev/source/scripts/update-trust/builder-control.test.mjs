@@ -10,7 +10,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 import { TextDecoder } from 'node:util';
-import { assertGeneratedChanges, builderContext, inspectSubjectDirectory, validateGeneratedIdentitySources, validateProvenance,
+import { assertGeneratedChanges, builderContext, inspectGeneratedChanges, inspectSubjectDirectory, validateGeneratedIdentitySources, validateProvenance,
   windowsPowerShell51Environment } from './builder-control.mjs';
 
 const workflow = (await readFile(new URL('../../.github/workflows/update-package-builder.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
@@ -156,6 +156,34 @@ test('post-build source changes permit only enumerated unstaged generated identi
     'M  packages/capabilities/src/containment-integrity.generated.ts\0', ' R old\0new\0']) assert.throws(() => assertGeneratedChanges(status));
 });
 
+test('generated-change diagnostics distinguish status classes without weakening the exact allowlist', () => {
+  const allowed = inspectGeneratedChanges(' M packages/capabilities/src/containment-integrity.generated.ts\0');
+  assert.deepEqual(allowed, [{ path: 'packages/capabilities/src/containment-integrity.generated.ts',
+    validationFailureCategory: 'allowlisted_generated_identity_change', gitStatus: ' M', expectedStatus: ' M',
+    expectedIdentity: 'content derived from the pinned build inputs', actualIdentity: { category: 'modified', gitStatus: ' M' },
+    generatedOutputOrigin: 'apps/desktop/scripts/prepare-containment-runtime.mjs', allowlistDecision: 'allow' }]);
+  const cases = [
+    [' M package.json\0', 'modified', 'package.json'],
+    ['?? unexpected-source.ts\0', 'untracked', 'unexpected-source.ts'],
+    [' D packages/capabilities/src/containment-integrity.generated.ts\0', 'deleted', 'packages/capabilities/src/containment-integrity.generated.ts'],
+    [' A packages/capabilities/src/containment-integrity.generated.ts\0', 'added', 'packages/capabilities/src/containment-integrity.generated.ts'],
+    ['R  new-name.ts\0old-name.ts\0', 'renamed', 'new-name.ts'],
+    ['C  copied-name.ts\0source-name.ts\0', 'copied', 'copied-name.ts'],
+  ];
+  for (const [status, category, relativePath] of cases) {
+    const [diagnostic] = inspectGeneratedChanges(status);
+    assert.equal(diagnostic.validationFailureCategory, category);
+    assert.equal(diagnostic.path, relativePath);
+    assert.equal(diagnostic.allowlistDecision, 'deny');
+    assert.throws(() => assertGeneratedChanges(status), (error) => {
+      assert.equal(error.message, 'UPDATE_BUILDER_EVIDENCE_REFUSED');
+      assert.deepEqual(error.diagnostics, [diagnostic]);
+      return true;
+    });
+  }
+  assert.equal(inspectGeneratedChanges('bad entry\0')[0].validationFailureCategory, 'malformed_status');
+});
+
 test('generated source allowance requires exact independent derivation and cannot hide executable source injection', async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'lnwjud-builder-generated-')));
   try {
@@ -173,9 +201,33 @@ test('generated source allowance requires exact independent derivation and canno
     await validateGeneratedIdentitySources(directory);
     for (const [filename, text] of Object.entries(generated)) {
       await writeFile(path.join(directory, filename), text + 'process.exit(0);\n');
-      await assert.rejects(validateGeneratedIdentitySources(directory)); await writeFile(path.join(directory, filename), text);
+      await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
+        assert.equal(error.message, 'UPDATE_BUILDER_EVIDENCE_REFUSED');
+        assert.equal(error.diagnostics[0].path, filename);
+        assert.equal(error.diagnostics[0].validationFailureCategory, 'generated_identity_mismatch');
+        assert.match(error.diagnostics[0].expectedDigest, /^[a-f0-9]{64}$/);
+        assert.match(error.diagnostics[0].actualDigest, /^[a-f0-9]{64}$/);
+        assert.equal(JSON.stringify(error.diagnostics).includes('process.exit'), false);
+        return true;
+      });
+      await writeFile(path.join(directory, filename), text);
     }
-    await writeFile(path.join(directory, files[0]), 'changed stage identity'); await assert.rejects(validateGeneratedIdentitySources(directory));
+    await writeFile(path.join(directory, files[0]), 'changed stage identity');
+    await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
+      assert.equal(error.diagnostics[0].path, 'packages/capabilities/src/containment-integrity.generated.ts');
+      assert.equal(error.diagnostics[0].validationFailureCategory, 'generated_identity_mismatch');
+      return true;
+    });
+    await writeFile(path.join(directory, files[0]), 'apps/desktop/build/native-containment/aion-containment.exe');
+    const generatedPath = 'packages/capabilities/src/containment-integrity.generated.ts';
+    await rm(path.join(directory, generatedPath));
+    await assert.rejects(validateGeneratedIdentitySources(directory), (error) => {
+      assert.equal(error.diagnostics[0].path, generatedPath);
+      assert.equal(error.diagnostics[0].validationFailureCategory, 'missing_generated_identity');
+      assert.equal(error.diagnostics[0].errorCode, 'ENOENT');
+      assert.deepEqual(error.diagnostics[0].pathValidationEvidence, { exists: false, inspectionErrorCode: 'ENOENT' });
+      return true;
+    });
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

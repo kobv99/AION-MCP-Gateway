@@ -82,7 +82,7 @@ async function sha256File(filename) {
   return hash.digest('hex');
 }
 
-export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory, nowSeconds = Math.floor(Date.now() / 1000) }) {
+export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory, nowSeconds = Math.floor(Date.now() / 1000), onDiagnostic }) {
   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('AION_CI_UNSIGNED_PAYLOAD_GITHUB_RUN_REQUIRED');
   const root = path.resolve(repositoryRoot);
   const outputDirectory = path.resolve(installerDirectory);
@@ -98,9 +98,17 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
   const statusEntries = status.split('\0').filter(Boolean).sort();
   const generatedSourcePaths = statusEntries.map((entry) => entry.slice(3)).sort();
   try { assertGeneratedChanges(status); }
-  catch { throw new Error('AION_CI_SOURCE_TREE_DIRTY'); }
+  catch (error) {
+    onDiagnostic?.({ schemaVersion: 1, code: 'AION_CI_SOURCE_TREE_DIRTY', stage: 'source_tree_status',
+      diagnostics: Array.isArray(error?.diagnostics) ? error.diagnostics : [] });
+    throw new Error('AION_CI_SOURCE_TREE_DIRTY');
+  }
   try { await validateGeneratedIdentitySources(root); }
-  catch { throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH'); }
+  catch (error) {
+    onDiagnostic?.({ schemaVersion: 1, code: 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH', stage: 'generated_identity_validation',
+      diagnostics: Array.isArray(error?.diagnostics) ? error.diagnostics : [] });
+    throw new Error('AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
+  }
   const provenance = JSON.parse(await readFile(path.join(outputDirectory, 'PROVENANCE.json'), 'utf8'));
   const provenanceStatus = provenance?.build?.workingTreeChangesAtEvidence;
   if (!Array.isArray(provenanceStatus) || provenanceStatus.length !== statusEntries.length
@@ -159,6 +167,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLTo
   const installerDirectory = process.env.AION_RELEASE_INSTALLER_DIRECTORY?.trim()
     ? path.resolve(process.env.AION_RELEASE_INSTALLER_DIRECTORY)
     : path.join(repositoryRoot, 'apps/desktop/dist/installers');
-  const result = await buildAionV3CiPayload({ repositoryRoot, installerDirectory });
+  const result = await buildAionV3CiPayload({ repositoryRoot, installerDirectory,
+    onDiagnostic: (diagnostic) => process.stderr.write(`${JSON.stringify(diagnostic)}\n`) });
   process.stdout.write(`${JSON.stringify({ ...result.metadata, payloadPath: path.basename(result.payloadPath), metadataPath: path.basename(result.metadataPath) })}\n`);
 }

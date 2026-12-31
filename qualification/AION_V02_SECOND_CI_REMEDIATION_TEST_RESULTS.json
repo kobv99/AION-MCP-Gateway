@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-31T03:16:40.225Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "candidateParentCommit": "c0f8b2896c5e49df14092a4ab57d6ff4714b1a0e",
+  "remoteCandidateBranch": {
+    "ref": "refs/heads/candidate/v0.2-qualification",
+    "sha": "c0f8b2896c5e49df14092a4ab57d6ff4714b1a0e"
+  },
+  "historicalCi": {
+    "runId": 52882932936,
+    "url": "https://github.com/kobv99/AION-MCP-Gateway/actions/runs/52882932936",
+    "requiredGates": "20 PASS / 2 FAIL",
+    "failedGates": [
+      "FOCUSED_REGRESSION",
+      "UNSIGNED_EVIDENCE"
+    ],
+    "releaseMetadataAndTrust": "215/215 PASS",
+    "windowsPackaging": "PASS",
+    "unsignedPayload": "Not created because source/generated identity checks failed first",
+    "rootCauseStatus": "UNRESOLVED_FROM_HISTORICAL_LOGS"
+  },
+  "sourceEvidence": {
+    "previousManifestPath": "qualification/AION_V02_FIRST_CI_REMEDIATION_SOURCE_MANIFEST.json",
+    "previousManifestSha256": "453b253e904ad1a2945a913ea1679015c141ce528a4605615b99467d1a2a78c8",
+    "previousOverlaySha256": "ca0ca960590bb64dbf5b22971121b32e546b90141fc06e5824479299fc62e227",
+    "currentManifestPath": "qualification/AION_V02_SECOND_CI_REMEDIATION_SOURCE_MANIFEST.json",
+    "currentManifestSha256": "4bb3b9e4a17b222d06a149a45cab527f0dcd651c8f8b459e3f7eee6c5f59d961",
+    "currentOverlaySha256": "a24060f7a7f9a410a2a6ee7096e04eec700c9a02e5789e8cf139798e36b417bb",
+    "currentPatchPath": "qualification/AION_V02_SECOND_CI_REMEDIATION.patch",
+    "currentPatchSha256": "722ad2f624378ce2c949112bedf34c524d5ebbfaab1793c8388ea8f9df128b3a",
+    "sourcePathCount": 4,
+    "sourceFiles": [
+      {
+        "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+        "status": "modified",
+        "bytes": 9071,
+        "sha256": "762c4700a71ce06ca7239da4a389cf67b063030f101ba9ba0d0bd77c28fcb32f"
+      },
+      {
+        "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+        "status": "modified",
+        "bytes": 13490,
+        "sha256": "cb13994d72f9d5691b2b12f9e5d4438ddbe643764b6bbcdb46716aa5ef23c1ca"
+      },
+      {
+        "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs",
+        "status": "modified",
+        "bytes": 21777,
+        "sha256": "ba21b4313fe8414e7958ab307c16975cad38805afdd7c5bba3944c90ab2b9264"
+      },
+      {
+        "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs",
+        "status": "modified",
+        "bytes": 22814,
+        "sha256": "83c11efe439ce458030055fb135a1ff8c7c3eca5d2309543d51f81ae8a9a3b89"
+      }
+    ],
+    "lockfileSha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "rootWorkflowSha256": "6b596e155d4f72b1d53f65fc8688112165c4cf977a53bf529bc2d0aeb324b7a5",
+    "sourceWorkflowSha256": "b52605f6b46efee0e1163e0335a335f1b94853beaa213e35283a12a17c9ca2ba"
+  },
+  "actualTests": [
+    {
+      "name": "Full ESLint",
+      "command": ".\\node_modules\\.bin\\eslint.cmd .",
+      "status": "PASS",
+      "diagnostics": 0
+    },
+    {
+      "name": "Full TypeScript check",
+      "command": ".\\node_modules\\.bin\\tsc.cmd --build",
+      "status": "PASS"
+    },
+    {
+      "name": "Focused update regression",
+      "command": "node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "PASS",
+      "passed": 55,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "name": "Builder-control regression",
+      "command": "node --test scripts/update-trust/builder-control.test.mjs",
+      "status": "PASS",
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "name": "Native Worker V3 authorization contract",
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-release-authorization-v3-tests",
+      "status": "PASS",
+      "assertions": 16
+    },
+    {
+      "name": "Native Worker authority contract",
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-authority-contract-tests",
+      "status": "PASS",
+      "assertions": 11
+    },
+    {
+      "name": "Native Worker V3 service admission contract",
+      "command": "dotnet run --project native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-build --no-restore -- aion-v3-service-admission-tests",
+      "status": "PASS",
+      "assertions": 28
+    },
+    {
+      "name": "Native Worker test project build",
+      "command": "dotnet build native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-restore --disable-build-servers -p:UseSharedCompilation=false",
+      "status": "PASS",
+      "warnings": 0,
+      "errors": 0,
+      "note": "Candidate test assembly and framework-dependent Worker DLL built; no installer or self-contained release binary built."
+    },
+    {
+      "name": "Release metadata and trust suite",
+      "command": "node --test native/windows-containment-helper/pin/archive-snapshot-fault.test.mjs native/windows-containment-helper/pin/archive-snapshot.test.mjs native/windows-containment-helper/pin/build-selection.test.mjs scripts/update-trust/signing-archive-entries.test.mjs scripts/update-trust/signing-archive-spool.test.mjs scripts/update-trust/signing-artifact-download.test.mjs scripts/update-trust/release-envelope.test.mjs scripts/update-trust/release-identity.test.mjs scripts/update-trust/release-authorization-v2.test.mjs scripts/update-trust/signing-verification-manifest.test.mjs scripts/update-trust/signing-workflow-diagnostic.test.mjs scripts/update-trust/keyfree-signing-evidence.test.mjs scripts/update-trust/keyfree-receipt-consumer.test.mjs scripts/update-trust/pinned-receipt-verifier.test.mjs scripts/update-trust/hosted-receipt-artifact.test.mjs scripts/update-trust/hosted-receipt-zip.test.mjs scripts/update-trust/hosted-receipt-verify.test.mjs scripts/update-trust/protected-source-run.test.mjs scripts/update-trust/source-recovery-contracts.test.mjs scripts/update-trust/build-signing-candidate.test.mjs scripts/update-trust/signing-files-diagnostic.test.mjs scripts/update-trust/pinned-verifier.test.mjs scripts/update-trust/builder-control.test.mjs",
+      "status": "BLOCKED_HOST_POLICY",
+      "runnerExitCode": 1,
+      "passed": 214,
+      "blocked": 2,
+      "total": 216,
+      "blocker": "Windows PowerShell 5.1 is Restricted on this host; its test child scripts were denied before mocked Invoke-WebRequest ran (attempts=0). No policy was changed or bypassed."
+    },
+    {
+      "name": "Git whitespace check",
+      "command": "git diff --check HEAD",
+      "status": "PASS",
+      "exitCode": 0,
+      "note": "Git emitted LF-to-CRLF checkout-normalization warnings for two modified JavaScript files."
+    },
+    {
+      "name": "Local packaging",
+      "command": "Existing Windows packaging command (not run)",
+      "status": "BLOCKED_NOT_RUN",
+      "note": "Not run locally. The installer output directory is absent, and the local dependency environment was not prepared or installed for packaging. The prior GitHub run proved only that its Windows package job and ZIP upload path executed, without exposing the inner ZIP digest."
+    }
+  ],
+  "packageEvidence": {
+    "localTransactionalZip": "BLOCKED_NOT_BUILT",
+    "previousCiPackageJob": "PASS",
+    "previousCiArtifactUploadIncludedTransactionalZipPattern": true,
+    "previousCiInnerZipSha256": "NOT_EXTRACTED_OR_VERIFIED",
+    "unsignedV3EvidenceForCurrentCandidate": "NOT_QUALIFIED",
+    "requiredNextEvidence": [
+      "Actual ZIP file name, size, SHA-256",
+      "V3 payload binding to exact ZIP digest and source commit",
+      "Build provenance and artifact inventory"
+    ]
+  },
+  "productionGates": {
+    "desktopTransactionExecutionGateEnabled": false,
+    "desktopCoordinatorIntegrated": false,
+    "nativeProductionExecutionGateEnabled": false,
+    "installedRuntimeChanged": "No Installed Runtime path was targeted or modified by this candidate-only work.",
+    "productionTrustRootChanged": false
+  },
+  "outcome": {
+    "implementation": "DIAGNOSTIC_PATCH_READY_FOR_OWNER_REVIEW",
+    "ciQualification": "NOT_READY_PENDING_NEW_CI_RUN",
+    "operationalQualification": "NOT_PERFORMED",
+    "proposedCommitMessage": "fix(update): resolve generated identity and release evidence validation",
+    "proposedCommitScope": [
+      "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+      "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs",
+      "versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs",
+      "qualification/AION_V02_SECOND_CI_REMEDIATION_SOURCE_MANIFEST.json",
+      "qualification/AION_V02_SECOND_CI_REMEDIATION_TEST_RESULTS.json",
+      "qualification/AION_V02_SECOND_CI_REMEDIATION.patch"
+    ],
+    "commitOrPushPerformed": false
+  }
+}

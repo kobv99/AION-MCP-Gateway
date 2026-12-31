@@ -1,5 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFile, copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { appendFile, copyFile, lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -10,8 +12,92 @@ import { readBoundedFile } from './verify-build-evidence.mjs';
 const repository = 'engasnm111/lnwjud';
 const generatedFiles = new Set(['packages/capabilities/src/containment-integrity.generated.ts',
   'packages/capabilities/src/windows-capability-integrity.generated.ts', 'apps/desktop/src/main/update-worker-integrity.generated.ts']);
+const generatedProducers = new Map([
+  ['packages/capabilities/src/containment-integrity.generated.ts', 'apps/desktop/scripts/prepare-containment-runtime.mjs'],
+  ['packages/capabilities/src/windows-capability-integrity.generated.ts', 'apps/desktop/scripts/write-capability-integrity.mjs'],
+  ['apps/desktop/src/main/update-worker-integrity.generated.ts', 'apps/desktop/scripts/prepare-update-worker.mjs'],
+]);
 const controlRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-function refuse() { throw new Error('UPDATE_BUILDER_EVIDENCE_REFUSED'); }
+function refuse(diagnostics) {
+  const error = new Error('UPDATE_BUILDER_EVIDENCE_REFUSED');
+  if (diagnostics !== undefined) error.diagnostics = diagnostics;
+  throw error;
+}
+
+function statusCategory(status) {
+  if (status === '??') return 'untracked';
+  if (status.includes('R')) return 'renamed';
+  if (status.includes('C')) return 'copied';
+  if (status.includes('D')) return 'deleted';
+  if (status.includes('A')) return 'added';
+  if (status.includes('U')) return 'conflicted';
+  if (status.includes('M')) return status[0] === ' ' ? 'modified' : 'staged_or_mixed';
+  return 'unsupported_status';
+}
+
+function safeErrorCode(error) {
+  if (typeof error?.message === 'string' && /^[A-Z][A-Z0-9_]{0,79}$/.test(error.message)) return error.message;
+  if (typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)) return error.code;
+  return 'FILE_VALIDATION_FAILED';
+}
+
+async function pathValidationEvidence(filename, maximum) {
+  const resolved = path.resolve(filename);
+  let info;
+  try { info = await lstat(resolved); }
+  catch (error) { return { exists: false, inspectionErrorCode: safeErrorCode(error) }; }
+  let canonicalPathStatus = 'inspection_failed';
+  let canonicalInspectionErrorCode;
+  try {
+    const canonical = await realpath(resolved);
+    canonicalPathStatus = canonical === resolved ? 'exact_match'
+      : process.platform === 'win32' && canonical.toLowerCase() === resolved.toLowerCase() ? 'case_only_mismatch' : 'different_path';
+  } catch (error) { canonicalInspectionErrorCode = safeErrorCode(error); }
+  return { exists: true, regularFile: info.isFile(), symbolicLink: info.isSymbolicLink(), hardLinkCount: info.nlink,
+    sizeBytes: info.size, sizeLimitPassed: BigInt(info.size) <= maximum, canonicalPathStatus,
+    ...(canonicalInspectionErrorCode === undefined ? {} : { canonicalInspectionErrorCode }) };
+}
+
+export function inspectGeneratedChanges(status) {
+  if (typeof status !== 'string') {
+    return [{ path: '<invalid-status>', validationFailureCategory: 'malformed_status', gitStatus: null,
+      expectedStatus: null, expectedIdentity: 'valid NUL-delimited Git porcelain status', actualIdentity: 'invalid status value',
+      generatedOutputOrigin: null, allowlistDecision: 'deny' }];
+  }
+  const entries = status.split('\0');
+  if (entries.at(-1) === '') entries.pop();
+  const diagnostics = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (entry.length < 4 || entry[2] !== ' ') {
+      diagnostics.push({ path: '<malformed-status-entry>', validationFailureCategory: 'malformed_status',
+        gitStatus: null, expectedStatus: null, expectedIdentity: 'valid Git porcelain status record', actualIdentity: 'malformed status record',
+        generatedOutputOrigin: null, allowlistDecision: 'deny' });
+      continue;
+    }
+    const gitStatus = entry.slice(0, 2);
+    const relativePath = entry.slice(3);
+    const renamedOrCopied = gitStatus.includes('R') || gitStatus.includes('C');
+    const previousPath = renamedOrCopied ? entries[index + 1] : undefined;
+    if (renamedOrCopied && previousPath !== undefined) index += 1;
+    const generatedOutputOrigin = generatedProducers.get(relativePath) ?? null;
+    const allowed = gitStatus === ' M' && generatedFiles.has(relativePath);
+    const category = allowed ? 'allowlisted_generated_identity_change' : statusCategory(gitStatus);
+    diagnostics.push({ path: relativePath || '<empty-relative-path>',
+      ...(renamedOrCopied && previousPath !== undefined ? { previousPath } : {}),
+      validationFailureCategory: category, gitStatus,
+      expectedStatus: generatedFiles.has(relativePath) ? ' M' : null,
+      expectedIdentity: generatedFiles.has(relativePath) ? 'content derived from the pinned build inputs' : 'unchanged at checked-out HEAD',
+      actualIdentity: { category: statusCategory(gitStatus), gitStatus },
+      generatedOutputOrigin, allowlistDecision: allowed ? 'allow' : 'deny' });
+    if (renamedOrCopied && previousPath === undefined) {
+      diagnostics.push({ path: relativePath || '<empty-relative-path>', validationFailureCategory: 'malformed_rename_status',
+        gitStatus, expectedStatus: null, expectedIdentity: 'complete rename/copy status with source and destination paths',
+        actualIdentity: 'missing counterpart path', generatedOutputOrigin, allowlistDecision: 'deny' });
+    }
+  }
+  return diagnostics;
+}
 
 export function builderContext(environment, credentialless = false) {
   if (environment.GITHUB_ACTIONS !== 'true' || environment.GITHUB_REPOSITORY !== repository || environment.GITHUB_EVENT_NAME !== 'push'
@@ -34,13 +120,26 @@ export function windowsPowerShell51Environment(environment, workspace) {
 }
 
 export function assertGeneratedChanges(status) {
-  for (const entry of status.split('\0').filter(Boolean)) {
-    if (!entry.startsWith(' M ') || !generatedFiles.has(entry.slice(3))) refuse();
-  }
+  const diagnostics = inspectGeneratedChanges(status);
+  if (diagnostics.some((item) => item.allowlistDecision !== 'allow')) refuse(diagnostics);
 }
 
 export async function validateGeneratedIdentitySources(source) {
-  const read = (relative, maximum) => readBoundedFile(path.join(source, relative), maximum);
+  const read = async (relative, maximum) => {
+    try { return await readBoundedFile(path.join(source, relative), maximum); }
+    catch (error) {
+      const code = safeErrorCode(error);
+      const validationFailureCategory = code === 'ENOENT' ? 'missing_file'
+        : code === 'ELOOP' ? 'reparse_or_symlink_rejected'
+          : code === 'RELEASE_INPUT_CHANGED' ? 'file_changed_during_validation'
+            : code === 'RELEASE_INPUT_INVALID' ? 'unsafe_or_invalid_file'
+              : code === 'EACCES' || code === 'EPERM' ? 'access_denied' : 'file_read_failed';
+      refuse([{ path: relative, validationFailureCategory, errorCode: code,
+        expectedIdentity: 'ordinary build input with a bounded SHA-256 identity', actualIdentity: null,
+        pathValidationEvidence: await pathValidationEvidence(path.join(source, relative), maximum),
+        generatedOutputOrigin: null, allowlistDecision: 'not_applicable' }]);
+    }
+  };
   const helper = await read('apps/desktop/build/native-containment/aion-containment.exe', 268435456n);
   const pin = await read('apps/desktop/build/native-containment/aion-containment-pin.node', 16777216n);
   const runtime = await read('apps/desktop/build/native-containment/process-runtime.mjs', 16777216n);
@@ -55,8 +154,28 @@ export async function validateGeneratedIdentitySources(source) {
       `// Generated by apps/desktop/scripts/write-capability-integrity.mjs.\nexport const WINDOWS_CAPABILITY_BRIDGE_SHA256 = '${bridge.sha256}' as const;\nexport const WINDOWS_CAPABILITY_BRIDGE_SIZE_BYTES = ${bridge.sizeBytes} as const;\n`,
   };
   for (const [relative, text] of Object.entries(expected)) {
-    const actual = await read(relative, 16384n);
-    if (actual.bytes.toString('utf8').replaceAll('\r\n', '\n') !== text) refuse();
+    let actual;
+    try { actual = await readBoundedFile(path.join(source, relative), 16384n); }
+    catch (error) {
+      const code = safeErrorCode(error);
+      const validationFailureCategory = code === 'ENOENT' ? 'missing_generated_identity'
+        : code === 'ELOOP' ? 'generated_identity_reparse_or_symlink_rejected'
+          : code === 'RELEASE_INPUT_CHANGED' ? 'generated_identity_changed_during_validation'
+            : code === 'RELEASE_INPUT_INVALID' ? 'generated_identity_file_unsafe_or_invalid'
+              : 'generated_identity_read_failed';
+      refuse([{ path: relative, validationFailureCategory, errorCode: code,
+        expectedDigest: createHash('sha256').update(text, 'utf8').digest('hex'), actualDigest: null,
+        expectedSizeBytes: Buffer.byteLength(text, 'utf8'), actualSizeBytes: null,
+        pathValidationEvidence: await pathValidationEvidence(path.join(source, relative), 16384n),
+        generatedOutputOrigin: generatedProducers.get(relative) ?? null, allowlistDecision: 'content_check_required' }]);
+    }
+    const normalizedText = actual.bytes.toString('utf8').replaceAll('\r\n', '\n');
+    const expectedDigest = createHash('sha256').update(text, 'utf8').digest('hex');
+    const actualDigest = createHash('sha256').update(normalizedText, 'utf8').digest('hex');
+    if (normalizedText !== text) refuse([{ path: relative, validationFailureCategory: 'generated_identity_mismatch',
+      expectedDigest, actualDigest, expectedSizeBytes: Buffer.byteLength(text, 'utf8'), actualSizeBytes: Number(actual.sizeBytes),
+      actualRawDigest: actual.sha256, generatedOutputOrigin: generatedProducers.get(relative) ?? null,
+      allowlistDecision: 'content_check_failed' }]);
   }
 }
 

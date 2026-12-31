@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -151,6 +152,7 @@ test('builds unsigned V3 evidence after validating only native build-generated s
       repositoryRoot: fixture.root,
       installerDirectory: fixture.outputDirectory,
       nowSeconds: 1_800_000_000,
+      onDiagnostic: (diagnostic) => t.diagnostic(`AION_CI_DIAGNOSTIC=${JSON.stringify(diagnostic)}`),
     });
     assert.equal(result.metadata.productionUsable, false);
     assert.equal(result.metadata.generatedSourceMutationEvidence.cleanAtCheckout, true);
@@ -164,12 +166,73 @@ test('builds unsigned V3 evidence after validating only native build-generated s
 
 test('continues to reject source edits outside the validated generated-output set', async (t) => {
   const fixture = await generatedBuildFixture(t);
-  await writeFile(path.join(fixture.root, 'package.json'), '{"version":"0.1.2-beta.2"}\n');
+  await writeFile(path.join(fixture.root, 'package.json'), '{"fixtureCredential":"diagnostic-must-not-print"}\n');
   await withGithubEnvironment(fixture.sourceCommit, async () => {
+    const emitted = [];
     await assert.rejects(buildAionV3CiPayload({
       repositoryRoot: fixture.root,
       installerDirectory: fixture.outputDirectory,
       nowSeconds: 1_800_000_000,
-    }), /AION_CI_SOURCE_TREE_DIRTY/);
+      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
+    }), (error) => {
+      assert.equal(error.message, 'AION_CI_SOURCE_TREE_DIRTY');
+      return true;
+    });
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].code, 'AION_CI_SOURCE_TREE_DIRTY');
+    const unexpected = emitted[0].diagnostics.find((item) => item.path === 'package.json');
+    assert.deepEqual(unexpected, { path: 'package.json', validationFailureCategory: 'modified',
+      gitStatus: ' M', expectedStatus: null, expectedIdentity: 'unchanged at checked-out HEAD',
+      actualIdentity: { category: 'modified', gitStatus: ' M' }, generatedOutputOrigin: null, allowlistDecision: 'deny' });
+    assert.equal(emitted[0].diagnostics.filter((item) => item.allowlistDecision === 'deny').length, 1);
+    assert.equal(JSON.stringify(emitted).includes('diagnostic-must-not-print'), false);
+  });
+});
+
+test('reports generated identity mismatch path and digests while preserving the original CI failure code', async (t) => {
+  const fixture = await generatedBuildFixture(t);
+  const relativePath = 'packages/capabilities/src/containment-integrity.generated.ts';
+  await writeFile(path.join(fixture.root, relativePath), 'export const CONTAINMENT_HELPER_SHA256 = \'wrong\';\n');
+  await withGithubEnvironment(fixture.sourceCommit, async () => {
+    const emitted = [];
+    await assert.rejects(buildAionV3CiPayload({
+      repositoryRoot: fixture.root,
+      installerDirectory: fixture.outputDirectory,
+      nowSeconds: 1_800_000_000,
+      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
+    }), (error) => {
+      assert.equal(error.message, 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
+      return true;
+    });
+    assert.equal(emitted[0].code, 'AION_CI_GENERATED_SOURCE_IDENTITY_MISMATCH');
+    assert.deepEqual(emitted[0].diagnostics[0], {
+      path: relativePath,
+      validationFailureCategory: 'generated_identity_mismatch',
+      expectedDigest: emitted[0].diagnostics[0].expectedDigest,
+      actualDigest: emitted[0].diagnostics[0].actualDigest,
+      expectedSizeBytes: emitted[0].diagnostics[0].expectedSizeBytes,
+      actualSizeBytes: Buffer.byteLength('export const CONTAINMENT_HELPER_SHA256 = \'wrong\';\n'),
+      actualRawDigest: emitted[0].diagnostics[0].actualRawDigest,
+      generatedOutputOrigin: 'apps/desktop/scripts/prepare-containment-runtime.mjs',
+      allowlistDecision: 'content_check_failed',
+    });
+    assert.match(emitted[0].diagnostics[0].expectedDigest, /^[a-f0-9]{64}$/);
+    assert.match(emitted[0].diagnostics[0].actualDigest, /^[a-f0-9]{64}$/);
+    assert.equal(JSON.stringify(emitted).includes('wrong'), false);
+  });
+});
+
+test('refuses a non-clean checkout baseline before evaluating generated-output exceptions', async (t) => {
+  const fixture = await generatedBuildFixture(t);
+  await withGithubEnvironment(fixture.sourceCommit, async () => {
+    process.env.AION_SOURCE_DIRTY_AT_START = '1';
+    const emitted = [];
+    await assert.rejects(buildAionV3CiPayload({
+      repositoryRoot: fixture.root,
+      installerDirectory: fixture.outputDirectory,
+      nowSeconds: 1_800_000_000,
+      onDiagnostic: (diagnostic) => emitted.push(diagnostic),
+    }), /AION_CI_SOURCE_BASELINE_NOT_CLEAN/);
+    assert.deepEqual(emitted, []);
   });
 });

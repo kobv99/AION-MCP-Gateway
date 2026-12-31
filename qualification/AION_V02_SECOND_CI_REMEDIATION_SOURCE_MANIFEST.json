@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-31T03:16:40.159Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "candidateParentCommit": "c0f8b2896c5e49df14092a4ab57d6ff4714b1a0e",
+  "historicalCiCheckpoint": {
+    "runId": 52882932936,
+    "commit": "c0f8b2896c5e49df14092a4ab57d6ff4714b1a0e",
+    "preserved": true
+  },
+  "state": "REMEDIATION_OVERLAY_UNCOMMITTED",
+  "scope": "incremental source changes relative to the current candidate parent",
+  "sourceRoot": "versions/0.1.1-dev/source",
+  "sourceOverlayDigestAlgorithm": "SHA-256 over UTF-8 records ordered by ordinal path string, each path<TAB>fileSha256, LF-delimited with one trailing LF",
+  "sourceOverlayDigestSha256": "a24060f7a7f9a410a2a6ee7096e04eec700c9a02e5789e8cf139798e36b417bb",
+  "sourcePathCount": 4,
+  "addedCount": 0,
+  "modifiedCount": 4,
+  "deletedCount": 0,
+  "sourceFiles": [
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+      "status": "modified",
+      "bytes": 9071,
+      "sha256": "762c4700a71ce06ca7239da4a389cf67b063030f101ba9ba0d0bd77c28fcb32f"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "modified",
+      "bytes": 13490,
+      "sha256": "cb13994d72f9d5691b2b12f9e5d4438ddbe643764b6bbcdb46716aa5ef23c1ca"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs",
+      "status": "modified",
+      "bytes": 21777,
+      "sha256": "ba21b4313fe8414e7958ab307c16975cad38805afdd7c5bba3944c90ab2b9264"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs",
+      "status": "modified",
+      "bytes": 22814,
+      "sha256": "83c11efe439ce458030055fb135a1ff8c7c3eca5d2309543d51f81ae8a9a3b89"
+    }
+  ],
+  "completeSourcePatchPath": "qualification/AION_V02_SECOND_CI_REMEDIATION.patch",
+  "completeSourcePatchSha256": "722ad2f624378ce2c949112bedf34c524d5ebbfaab1793c8388ea8f9df128b3a",
+  "rootCandidateWorkflow": {
+    "path": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "sha256": "6b596e155d4f72b1d53f65fc8688112165c4cf977a53bf529bc2d0aeb324b7a5",
+    "changed": false
+  },
+  "versionedSourceWorkflow": {
+    "path": "versions/0.1.1-dev/source/.github/workflows/aion-v02-candidate-qualification.yml",
+    "sha256": "b52605f6b46efee0e1163e0335a335f1b94853beaa213e35283a12a17c9ca2ba",
+    "changed": false
+  },
+  "lockfile": {
+    "path": "versions/0.1.1-dev/source/pnpm-lock.yaml",
+    "sha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "changed": false
+  }
+}
