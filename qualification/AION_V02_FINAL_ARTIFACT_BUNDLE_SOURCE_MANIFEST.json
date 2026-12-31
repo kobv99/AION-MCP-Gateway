@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-31T06:51:47.4015998Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "branch": "candidate/v0.2-qualification",
+  "baseRevision": "056cc97473decf22c77fa03e70e7a78916deef40",
+  "state": "uncommitted-review-candidate",
+  "sourceRoot": "versions/0.1.1-dev/source",
+  "sourceOverlayDigestAlgorithm": "SHA-256 over UTF-8 records sorted by ordinal path, each path<TAB>fileSha256, LF-delimited with one trailing LF",
+  "sourceOverlayDigestSha256": "d35fce76bcf2bb652409da9018732ba251afab9863a20c8c60e106744f7a427a",
+  "sourceFiles": [
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/verify-aion-v3-ci-artifact-bundle.mjs",
+      "status": "added",
+      "bytes": 12338,
+      "sha256": "94b724a01c1853b89902d9fb6f74e337206fc1c397613a79bc57a243eacb036c"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/verify-aion-v3-ci-artifact-bundle.test.mjs",
+      "status": "added",
+      "bytes": 12366,
+      "sha256": "eee04fb7facdc029d1326d21c66bbec7f7b490612eb851027b1045873f97306f"
+    }
+  ],
+  "rootWorkflow": {
+    "path": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "status": "modified",
+    "baseSha256": "5c6afa82d593b9c2bb90cce27736ddcdb14c8cd1b09f833a98955035a9fbe015",
+    "candidateSha256": "cc30d2daf4448f3dfabb646d9326827644aa6cb01e5f9227e2f1eddcc7c10268"
+  },
+  "lockfile": {
+    "path": "versions/0.1.1-dev/source/pnpm-lock.yaml",
+    "sha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+    "unchanged": true
+  },
+  "reviewPatch": {
+    "path": "qualification/AION_V02_FINAL_ARTIFACT_BUNDLE_REVIEW.patch",
+    "sha256": "61ce1575f470cba2dde891cac211a88da09ee3b0c0da2cd023c5905de8f5cf5b",
+    "bytes": 30818
+  },
+  "changedPathSummary": {
+    "sourceAdded": 2,
+    "sourceModified": 0,
+    "workflowModified": 1,
+    "deleted": 0,
+    "total": 3
+  },
+  "qualificationEvidence": {
+    "manifest": "qualification/AION_V02_FINAL_ARTIFACT_BUNDLE_SOURCE_MANIFEST.json",
+    "testResults": "qualification/AION_V02_FINAL_ARTIFACT_BUNDLE_TEST_RESULTS.json",
+    "reviewPatch": "qualification/AION_V02_FINAL_ARTIFACT_BUNDLE_REVIEW.patch"
+  },
+  "existingUntrackedQualificationEvidencePreserved": 12,
+  "commitCreated": false,
+  "pushPerformed": false
+}
