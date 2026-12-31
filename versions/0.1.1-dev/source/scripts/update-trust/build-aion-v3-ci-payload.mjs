@@ -5,7 +5,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertGeneratedChanges, validateGeneratedIdentitySources } from './builder-control.mjs';
+import { assertGeneratedChanges, inspectGeneratedChanges, trustedGitSourceContext,
+  validateGeneratedIdentitySources } from './builder-control.mjs';
 
 const repository = 'https://github.com/kobv99/AION-MCP-Gateway';
 const qualificationArtifactName = 'AION-RELEASE-V3.payload.ci-unsigned.json';
@@ -86,18 +87,26 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('AION_CI_UNSIGNED_PAYLOAD_GITHUB_RUN_REQUIRED');
   const root = path.resolve(repositoryRoot);
   const outputDirectory = path.resolve(installerDirectory);
+  const sourceContext = await trustedGitSourceContext(root, 'versions/0.1.1-dev/source/');
   const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   const version = packageJson?.version;
-  const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: sourceContext.repositoryRoot, encoding: 'utf8' }).trim();
   const expectedCommit = process.env.GITHUB_SHA?.trim();
   if (!/^[a-f0-9]{40}$/.test(sourceCommit) || expectedCommit !== sourceCommit) {
     throw new Error('AION_CI_SOURCE_COMMIT_MISMATCH');
   }
   if (process.env.AION_SOURCE_DIRTY_AT_START !== '0') throw new Error('AION_CI_SOURCE_BASELINE_NOT_CLEAN');
-  const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], { cwd: root, encoding: 'utf8' });
+  const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], {
+    cwd: sourceContext.repositoryRoot, encoding: 'utf8',
+  });
   const statusEntries = status.split('\0').filter(Boolean).sort();
-  const generatedSourcePaths = statusEntries.map((entry) => entry.slice(3)).sort();
-  try { assertGeneratedChanges(status); }
+  let generatedSourcePaths = [];
+  try {
+    const diagnostics = inspectGeneratedChanges(status, { sourceRootPrefix: sourceContext.sourceRootPrefix });
+    assertGeneratedChanges(status, { sourceRootPrefix: sourceContext.sourceRootPrefix });
+    generatedSourcePaths = diagnostics.map((item) => item.normalizedSourceRelativePath).sort();
+    if (generatedSourcePaths.some((relativePath) => relativePath === null)) throw new Error('AION_CI_SOURCE_TREE_DIRTY');
+  }
   catch (error) {
     onDiagnostic?.({ schemaVersion: 1, code: 'AION_CI_SOURCE_TREE_DIRTY', stage: 'source_tree_status',
       diagnostics: Array.isArray(error?.diagnostics) ? error.diagnostics : [] });

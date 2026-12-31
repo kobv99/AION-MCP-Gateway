@@ -58,11 +58,76 @@ async function pathValidationEvidence(filename, maximum) {
     ...(canonicalInspectionErrorCode === undefined ? {} : { canonicalInspectionErrorCode }) };
 }
 
-export function inspectGeneratedChanges(status) {
+function sourcePrefixSegments(sourceRootPrefix) {
+  if (typeof sourceRootPrefix !== 'string' || sourceRootPrefix.includes('\\') || sourceRootPrefix.includes(':')
+    || sourceRootPrefix.startsWith('/')) return null;
+  const withoutTrailingSlash = sourceRootPrefix.endsWith('/') ? sourceRootPrefix.slice(0, -1) : sourceRootPrefix;
+  if (withoutTrailingSlash === '') return [];
+  const parts = withoutTrailingSlash.split('/');
+  if (parts.some((part) => part === '' || part === '.' || part === '..')) return null;
+  return parts;
+}
+
+export function normalizeGitStatusPathToSource(relativePath, sourceRootPrefix = '') {
+  const prefixParts = sourcePrefixSegments(sourceRootPrefix);
+  if (prefixParts === null) return { ok: false, failureCategory: 'invalid_source_root_prefix', normalizedPath: null };
+  if (typeof relativePath !== 'string' || relativePath.length === 0) {
+    return { ok: false, failureCategory: 'empty_or_invalid_path', normalizedPath: null };
+  }
+  if (relativePath.startsWith('/') || /^[A-Za-z]:/.test(relativePath) || relativePath.startsWith('\\')
+    || relativePath.includes('\\') || relativePath.includes(':')) {
+    return { ok: false, failureCategory: 'unsupported_path_form', normalizedPath: null };
+  }
+  const parts = relativePath.split('/');
+  if (parts.some((part) => part === '..')) return { ok: false, failureCategory: 'parent_traversal', normalizedPath: null };
+  if (parts.some((part) => part === '' || part === '.')) {
+    return { ok: false, failureCategory: 'malformed_relative_path', normalizedPath: null };
+  }
+  if (parts.length <= prefixParts.length || prefixParts.some((part, index) => parts[index] !== part)) {
+    return { ok: false, failureCategory: 'outside_source_root', normalizedPath: null };
+  }
+  return { ok: true, failureCategory: null, normalizedPath: parts.slice(prefixParts.length).join('/') };
+}
+
+function generatedChangeDiagnostic(relativePath, gitStatus, sourceRootPrefix, previousPath) {
+  const normalized = normalizeGitStatusPathToSource(relativePath, sourceRootPrefix);
+  const normalizedPath = normalized.ok ? normalized.normalizedPath : null;
+  const generated = normalizedPath !== null && generatedFiles.has(normalizedPath);
+  const generatedOutputOrigin = generated ? generatedProducers.get(normalizedPath) : null;
+  const allowed = gitStatus === ' M' && generated;
+  const validationFailureCategory = normalized.ok
+    ? allowed ? 'allowlisted_generated_identity_change' : statusCategory(gitStatus)
+    : normalized.failureCategory;
+  const diagnostic = { path: relativePath || '<empty-relative-path>',
+    ...(previousPath === undefined ? {} : { previousPath }),
+    normalizedSourceRelativePath: normalizedPath,
+    ...(previousPath === undefined ? {} : {
+      normalizedPreviousSourceRelativePath: normalizeGitStatusPathToSource(previousPath, sourceRootPrefix).normalizedPath,
+    }),
+    validationFailureCategory, gitStatus, expectedStatus: generated ? ' M' : null,
+    expectedIdentity: generated ? 'content derived from the pinned build inputs' : 'unchanged at checked-out HEAD',
+    actualIdentity: { category: statusCategory(gitStatus), gitStatus }, generatedOutputOrigin,
+    allowlistDecision: allowed ? 'allow' : 'deny' };
+  if (!normalized.ok) diagnostic.pathNormalizationFailureCategory = normalized.failureCategory;
+  return diagnostic;
+}
+
+export function inspectGeneratedChanges(status, { sourceRootPrefix = '' } = {}) {
   if (typeof status !== 'string') {
     return [{ path: '<invalid-status>', validationFailureCategory: 'malformed_status', gitStatus: null,
-      expectedStatus: null, expectedIdentity: 'valid NUL-delimited Git porcelain status', actualIdentity: 'invalid status value',
-      generatedOutputOrigin: null, allowlistDecision: 'deny' }];
+      normalizedSourceRelativePath: null, expectedStatus: null, expectedIdentity: 'valid NUL-delimited Git porcelain status',
+      actualIdentity: 'invalid status value', generatedOutputOrigin: null, allowlistDecision: 'deny' }];
+  }
+  const prefix = sourcePrefixSegments(sourceRootPrefix);
+  if (prefix === null) {
+    return [{ path: '<invalid-source-root-prefix>', validationFailureCategory: 'invalid_source_root_prefix', gitStatus: null,
+      normalizedSourceRelativePath: null, expectedStatus: null, expectedIdentity: 'repository-derived source-root-relative path',
+      actualIdentity: 'invalid source root prefix', generatedOutputOrigin: null, allowlistDecision: 'deny' }];
+  }
+  if (status !== '' && !status.endsWith('\0')) {
+    return [{ path: '<unterminated-status-record>', validationFailureCategory: 'malformed_status', gitStatus: null,
+      normalizedSourceRelativePath: null, expectedStatus: null, expectedIdentity: 'NUL-terminated Git porcelain records',
+      actualIdentity: 'unterminated status stream', generatedOutputOrigin: null, allowlistDecision: 'deny' }];
   }
   const entries = status.split('\0');
   if (entries.at(-1) === '') entries.pop();
@@ -71,7 +136,8 @@ export function inspectGeneratedChanges(status) {
     const entry = entries[index];
     if (entry.length < 4 || entry[2] !== ' ') {
       diagnostics.push({ path: '<malformed-status-entry>', validationFailureCategory: 'malformed_status',
-        gitStatus: null, expectedStatus: null, expectedIdentity: 'valid Git porcelain status record', actualIdentity: 'malformed status record',
+        gitStatus: null, normalizedSourceRelativePath: null, expectedStatus: null,
+        expectedIdentity: 'valid Git porcelain status record', actualIdentity: 'malformed status record',
         generatedOutputOrigin: null, allowlistDecision: 'deny' });
       continue;
     }
@@ -80,20 +146,12 @@ export function inspectGeneratedChanges(status) {
     const renamedOrCopied = gitStatus.includes('R') || gitStatus.includes('C');
     const previousPath = renamedOrCopied ? entries[index + 1] : undefined;
     if (renamedOrCopied && previousPath !== undefined) index += 1;
-    const generatedOutputOrigin = generatedProducers.get(relativePath) ?? null;
-    const allowed = gitStatus === ' M' && generatedFiles.has(relativePath);
-    const category = allowed ? 'allowlisted_generated_identity_change' : statusCategory(gitStatus);
-    diagnostics.push({ path: relativePath || '<empty-relative-path>',
-      ...(renamedOrCopied && previousPath !== undefined ? { previousPath } : {}),
-      validationFailureCategory: category, gitStatus,
-      expectedStatus: generatedFiles.has(relativePath) ? ' M' : null,
-      expectedIdentity: generatedFiles.has(relativePath) ? 'content derived from the pinned build inputs' : 'unchanged at checked-out HEAD',
-      actualIdentity: { category: statusCategory(gitStatus), gitStatus },
-      generatedOutputOrigin, allowlistDecision: allowed ? 'allow' : 'deny' });
+    diagnostics.push(generatedChangeDiagnostic(relativePath, gitStatus, sourceRootPrefix, previousPath));
     if (renamedOrCopied && previousPath === undefined) {
       diagnostics.push({ path: relativePath || '<empty-relative-path>', validationFailureCategory: 'malformed_rename_status',
-        gitStatus, expectedStatus: null, expectedIdentity: 'complete rename/copy status with source and destination paths',
-        actualIdentity: 'missing counterpart path', generatedOutputOrigin, allowlistDecision: 'deny' });
+        gitStatus, normalizedSourceRelativePath: null, expectedStatus: null,
+        expectedIdentity: 'complete rename/copy status with source and destination paths',
+        actualIdentity: 'missing counterpart path', generatedOutputOrigin: null, allowlistDecision: 'deny' });
     }
   }
   return diagnostics;
@@ -119,14 +177,50 @@ export function windowsPowerShell51Environment(environment, workspace) {
     PSModulePath: path.win32.join(environment.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules') };
 }
 
-export function assertGeneratedChanges(status) {
-  const diagnostics = inspectGeneratedChanges(status);
+export function assertGeneratedChanges(status, options = {}) {
+  const diagnostics = inspectGeneratedChanges(status, options);
   if (diagnostics.some((item) => item.allowlistDecision !== 'allow')) refuse(diagnostics);
+}
+
+export async function trustedGitSourceContext(sourceRoot, expectedSourceRootPrefix) {
+  if (typeof sourceRoot !== 'string' || !path.isAbsolute(sourceRoot)
+    || sourcePrefixSegments(expectedSourceRootPrefix) === null) {
+    refuse([{ path: '<source-root>', validationFailureCategory: 'source_root_context_invalid', gitStatus: null,
+      normalizedSourceRelativePath: null, expectedStatus: null, expectedIdentity: 'absolute source root and exact repository-relative source prefix',
+      actualIdentity: 'invalid context input', generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
+  }
+  let repositoryRoot;
+  let sourceRootPrefix;
+  try {
+    repositoryRoot = git(sourceRoot, ['rev-parse', '--show-toplevel']);
+    sourceRootPrefix = git(sourceRoot, ['rev-parse', '--show-prefix']);
+    const repositoryRealPath = await realpath(path.resolve(repositoryRoot));
+    const sourceRealPath = await realpath(path.resolve(sourceRoot));
+    const relative = path.relative(repositoryRealPath, sourceRealPath);
+    if (relative === '' || path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
+      refuse([{ path: '<source-root>', validationFailureCategory: 'source_root_outside_repository', gitStatus: null,
+        normalizedSourceRelativePath: null, expectedStatus: expectedSourceRootPrefix, actualIdentity: 'outside repository root',
+        generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
+    }
+    const computedPrefix = `${relative.split(path.sep).join('/')}/`;
+    if (sourceRootPrefix !== computedPrefix || sourceRootPrefix !== expectedSourceRootPrefix) {
+      refuse([{ path: '<source-root>', validationFailureCategory: 'source_root_prefix_mismatch', gitStatus: null,
+        normalizedSourceRelativePath: null, expectedStatus: expectedSourceRootPrefix, actualIdentity: sourceRootPrefix,
+        generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
+    }
+  } catch (error) {
+    if (error?.message === 'UPDATE_BUILDER_EVIDENCE_REFUSED') throw error;
+    refuse([{ path: '<source-root>', validationFailureCategory: 'source_root_git_context_unavailable',
+      errorCode: safeErrorCode(error), gitStatus: null, normalizedSourceRelativePath: null,
+      expectedStatus: expectedSourceRootPrefix, actualIdentity: 'repository context unavailable',
+      generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
+  }
+  return { repositoryRoot: path.resolve(repositoryRoot), sourceRootPrefix };
 }
 
 export async function validateGeneratedIdentitySources(source) {
   const read = async (relative, maximum) => {
-    try { return await readBoundedFile(path.join(source, relative), maximum); }
+    try { return await readBoundedFile(path.join(source, relative), maximum, source); }
     catch (error) {
       const code = safeErrorCode(error);
       const validationFailureCategory = code === 'ENOENT' ? 'missing_file'
@@ -155,7 +249,7 @@ export async function validateGeneratedIdentitySources(source) {
   };
   for (const [relative, text] of Object.entries(expected)) {
     let actual;
-    try { actual = await readBoundedFile(path.join(source, relative), 16384n); }
+    try { actual = await readBoundedFile(path.join(source, relative), 16384n, source); }
     catch (error) {
       const code = safeErrorCode(error);
       const validationFailureCategory = code === 'ENOENT' ? 'missing_generated_identity'

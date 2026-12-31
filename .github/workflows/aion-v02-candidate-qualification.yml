@@ -148,7 +148,7 @@ jobs:
         id: focused-regression
         continue-on-error: true
         run: |
-          node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs
+          node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs scripts/update-trust/verify-build-evidence.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'AION_FOCUSED_UPDATE_REGRESSION_FAILED' }
 
       - name: Run non-privileged process component regressions

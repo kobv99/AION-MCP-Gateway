@@ -6,15 +6,90 @@ import { URL } from 'node:url';
 import { hash, parseStrictJson, refuse, requireConfigured } from './release-envelope.mjs';
 import { acquirePinnedVerifier } from './pinned-verifier.mjs';
 
-export async function readBoundedFile(filename, maximum) {
+export async function readBoundedFile(filename, maximum, expectedRoot) {
+  return readBoundedFileWithinRoot(filename, maximum, expectedRoot);
+}
+
+function containedRelativePath(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative !== '' && !path.isAbsolute(relative) && relative !== '..'
+    && !relative.startsWith(`..${path.sep}`);
+}
+
+function windowsDosPathKey(value, allowExtendedCanonical) {
+  if (typeof value !== 'string') return null;
+  let full;
+  try { full = path.win32.normalize(value); }
+  catch { return null; }
+  if (full.startsWith('\\\\?\\')) {
+    if (!allowExtendedCanonical) return null;
+    const match = /^\\\\\?\\([A-Za-z]:\\.*)$/.exec(full);
+    if (!match) return null;
+    full = match[1];
+  }
+  if (!/^[A-Za-z]:\\/.test(full) || full.startsWith('\\\\')) return null;
+  const parts = full.slice(3).split('\\');
+  if (parts.some((part) => part.length === 0 || part === '.' || part === '..' || part.includes(':') || /[. ]$/.test(part))) return null;
+  return full.toLocaleLowerCase('en-US');
+}
+
+export function sameWindowsCanonicalFileIdentity(requestedPath, canonicalPath, requestedInfo, canonicalInfo) {
+  const requestedKey = windowsDosPathKey(requestedPath, false);
+  const canonicalKey = windowsDosPathKey(canonicalPath, true);
+  return requestedKey !== null && requestedKey === canonicalKey
+    && requestedInfo.isFile() && canonicalInfo.isFile()
+    && !requestedInfo.isSymbolicLink() && !canonicalInfo.isSymbolicLink()
+    && requestedInfo.nlink === 1n && canonicalInfo.nlink === 1n
+    && requestedInfo.dev !== 0n && requestedInfo.dev === canonicalInfo.dev
+    && requestedInfo.ino !== 0n && requestedInfo.ino === canonicalInfo.ino;
+}
+
+function sameFileIdentity(left, right) {
+  return left.isFile() && right.isFile() && !left.isSymbolicLink() && !right.isSymbolicLink()
+    && left.nlink === 1n && right.nlink === 1n && left.dev === right.dev && left.ino === right.ino;
+}
+
+async function assertNoWindowsReparseComponents(resolved) {
+  const root = path.win32.parse(resolved).root;
+  if (!/^[A-Za-z]:\\$/.test(root)) refuse('RELEASE_INPUT_INVALID');
+  let current = root;
+  const parts = resolved.slice(root.length).split(path.win32.sep).filter(Boolean);
+  const rootInfo = await lstat(root, { bigint: true });
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) refuse('RELEASE_INPUT_INVALID');
+  for (let index = 0; index < parts.length; index += 1) {
+    current = path.win32.join(current, parts[index]);
+    const info = await lstat(current, { bigint: true });
+    if (info.isSymbolicLink() || (index < parts.length - 1 && !info.isDirectory())) refuse('RELEASE_INPUT_INVALID');
+  }
+}
+
+async function assertCanonicalFileIdentity(resolved, info) {
+  const canonical = await realpath(resolved);
+  if (canonical === resolved) return;
+  if (process.platform !== 'win32') refuse('RELEASE_INPUT_INVALID');
+  const canonicalInfo = await lstat(canonical, { bigint: true });
+  if (!sameWindowsCanonicalFileIdentity(resolved, canonical, info, canonicalInfo)) refuse('RELEASE_INPUT_INVALID');
+}
+
+export async function readBoundedFileWithinRoot(filename, maximum, expectedRoot) {
+  if (typeof filename !== 'string' || typeof maximum !== 'bigint' || maximum < 0n) {
+    refuse('RELEASE_INPUT_INVALID');
+  }
   const resolved = path.resolve(filename);
-  const info = await lstat(resolved);
-  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || await realpath(resolved) !== resolved
-    || BigInt(info.size) > maximum) refuse('RELEASE_INPUT_INVALID');
+  if (process.platform === 'win32' && windowsDosPathKey(resolved, false) === null) refuse('RELEASE_INPUT_INVALID');
+  if (expectedRoot !== undefined) {
+    if (typeof expectedRoot !== 'string') refuse('RELEASE_INPUT_INVALID');
+    const root = path.resolve(expectedRoot);
+    if (!containedRelativePath(root, resolved)) refuse('RELEASE_INPUT_INVALID');
+  }
+  if (process.platform === 'win32') await assertNoWindowsReparseComponents(resolved);
+  const info = await lstat(resolved, { bigint: true });
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1n || info.size > maximum) refuse('RELEASE_INPUT_INVALID');
+  await assertCanonicalFileIdentity(resolved, info);
   const file = await open(resolved, 'r');
   try {
-    const before = await file.stat();
-    if (before.dev !== info.dev || before.ino !== info.ino || before.size !== info.size) refuse('RELEASE_INPUT_CHANGED');
+    const before = await file.stat({ bigint: true });
+    if (!sameFileIdentity(info, before) || before.size !== info.size) refuse('RELEASE_INPUT_CHANGED');
     const digest = createHash('sha256');
     const retained = [];
     let length = 0n;
@@ -24,10 +99,13 @@ export async function readBoundedFile(filename, maximum) {
       digest.update(chunk);
       if (maximum <= 16n * 1024n * 1024n) retained.push(chunk);
     }
-    const after = await file.stat();
-    const current = await lstat(resolved);
-    if (length !== BigInt(before.size) || before.size !== after.size || before.mtimeMs !== after.mtimeMs
-      || current.dev !== before.dev || current.ino !== before.ino) refuse('RELEASE_INPUT_CHANGED');
+    const after = await file.stat({ bigint: true });
+    const current = await lstat(resolved, { bigint: true });
+    if (process.platform === 'win32') await assertNoWindowsReparseComponents(resolved);
+    if (!sameFileIdentity(before, after) || !sameFileIdentity(before, current) || length !== before.size
+      || before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) {
+      refuse('RELEASE_INPUT_CHANGED');
+    }
     return { sha256: digest.digest('hex'), sizeBytes: length.toString(), bytes: Buffer.concat(retained) };
   } finally { await file.close(); }
 }

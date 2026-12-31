@@ -10,7 +10,8 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 import { TextDecoder } from 'node:util';
-import { assertGeneratedChanges, builderContext, inspectGeneratedChanges, inspectSubjectDirectory, validateGeneratedIdentitySources, validateProvenance,
+import { assertGeneratedChanges, builderContext, inspectGeneratedChanges, inspectSubjectDirectory, normalizeGitStatusPathToSource,
+  trustedGitSourceContext, validateGeneratedIdentitySources, validateProvenance,
   windowsPowerShell51Environment } from './builder-control.mjs';
 
 const workflow = (await readFile(new URL('../../.github/workflows/update-package-builder.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
@@ -159,6 +160,7 @@ test('post-build source changes permit only enumerated unstaged generated identi
 test('generated-change diagnostics distinguish status classes without weakening the exact allowlist', () => {
   const allowed = inspectGeneratedChanges(' M packages/capabilities/src/containment-integrity.generated.ts\0');
   assert.deepEqual(allowed, [{ path: 'packages/capabilities/src/containment-integrity.generated.ts',
+    normalizedSourceRelativePath: 'packages/capabilities/src/containment-integrity.generated.ts',
     validationFailureCategory: 'allowlisted_generated_identity_change', gitStatus: ' M', expectedStatus: ' M',
     expectedIdentity: 'content derived from the pinned build inputs', actualIdentity: { category: 'modified', gitStatus: ' M' },
     generatedOutputOrigin: 'apps/desktop/scripts/prepare-containment-runtime.mjs', allowlistDecision: 'allow' }]);
@@ -182,6 +184,63 @@ test('generated-change diagnostics distinguish status classes without weakening 
     });
   }
   assert.equal(inspectGeneratedChanges('bad entry\0')[0].validationFailureCategory, 'malformed_status');
+});
+
+test('repository-relative Git paths normalize only through the trusted exact source-root prefix', () => {
+  const prefix = 'versions/0.1.1-dev/source/';
+  const repositoryPath = 'versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts';
+  const status = ` M ${repositoryPath}\0`;
+  const [diagnostic] = inspectGeneratedChanges(status, { sourceRootPrefix: prefix });
+  assert.equal(diagnostic.path, repositoryPath);
+  assert.equal(diagnostic.normalizedSourceRelativePath, 'apps/desktop/src/main/update-worker-integrity.generated.ts');
+  assert.equal(diagnostic.allowlistDecision, 'allow');
+  assertGeneratedChanges(status, { sourceRootPrefix: prefix });
+  assert.deepEqual(normalizeGitStatusPathToSource(repositoryPath, prefix), {
+    ok: true, failureCategory: null, normalizedPath: 'apps/desktop/src/main/update-worker-integrity.generated.ts',
+  });
+
+  for (const pathValue of [
+    'apps/desktop/src/main/update-worker-integrity.generated.ts',
+    'versions/0.1.1-dev/source-code/apps/desktop/src/main/update-worker-integrity.generated.ts',
+    'versions/0.1.1-dev/source/../source/apps/desktop/src/main/update-worker-integrity.generated.ts',
+    'C:/repo/versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts',
+    'versions\\0.1.1-dev\\source\\apps\\desktop\\src\\main\\update-worker-integrity.generated.ts',
+    'versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts:stream',
+  ]) {
+    const normalized = normalizeGitStatusPathToSource(pathValue, prefix);
+    assert.equal(normalized.ok, false, pathValue);
+    assert.equal(normalized.normalizedPath, null, pathValue);
+  }
+  assert.throws(() => assertGeneratedChanges(' M apps/desktop/src/main/update-worker-integrity.generated.ts\0',
+    { sourceRootPrefix: prefix }));
+  assert.throws(() => assertGeneratedChanges(` M ${repositoryPath}\0?? ${prefix}apps/desktop/src/main/unapproved.generated.ts\0`,
+    { sourceRootPrefix: prefix }));
+  assert.throws(() => assertGeneratedChanges(`R  ${repositoryPath}\0${prefix}apps/desktop/src/main/old.ts\0`,
+    { sourceRootPrefix: prefix }));
+  const malformedRename = inspectGeneratedChanges(`R  ${repositoryPath}\0`, { sourceRootPrefix: prefix });
+  assert.equal(malformedRename.at(-1).validationFailureCategory, 'malformed_rename_status');
+  assert.throws(() => assertGeneratedChanges(`R  ${repositoryPath}\0`, { sourceRootPrefix: prefix }));
+  assert.throws(() => assertGeneratedChanges(` M ${repositoryPath}`, { sourceRootPrefix: prefix }));
+});
+
+test('trusted Git context proves the nested source prefix and rejects a different root', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'aion-git-source-context-'));
+  t.after(async () => rm(root, { recursive: true, force: true }));
+  const source = path.join(root, 'versions/0.1.1-dev/source');
+  await mkdir(source, { recursive: true });
+  const runGit = (args, cwd) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+  for (const [args, cwd] of [
+    [['init', '--quiet'], root], [['config', 'user.name', 'AION Test Fixture'], root],
+    [['config', 'user.email', 'aion-test-fixture@example.invalid'], root],
+    [['config', 'core.autocrlf', 'false'], root],
+  ]) assert.equal(runGit(args, cwd).status, 0);
+  await writeFile(path.join(source, 'tracked.txt'), 'fixture\n');
+  assert.equal(runGit(['add', '.'], root).status, 0);
+  assert.equal(runGit(['commit', '--quiet', '-m', 'fixture baseline'], root).status, 0);
+  const context = await trustedGitSourceContext(source, 'versions/0.1.1-dev/source/');
+  assert.equal(path.relative(context.repositoryRoot, source).replaceAll(path.sep, '/') + '/', context.sourceRootPrefix);
+  assert.equal(context.sourceRootPrefix, 'versions/0.1.1-dev/source/');
+  await assert.rejects(trustedGitSourceContext(source, 'versions/0.1.1-dev/source-code/'), /UPDATE_BUILDER_EVIDENCE_REFUSED/);
 });
 
 test('generated source allowance requires exact independent derivation and cannot hide executable source injection', async () => {
