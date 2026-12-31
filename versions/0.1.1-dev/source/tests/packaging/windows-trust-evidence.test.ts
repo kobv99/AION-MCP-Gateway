@@ -6,6 +6,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error Standalone Node packaging script.
 import { prepareInstalledLayout, verifyPreparedInstalledLayout, verifyInstalledLayoutAsset } from '../../scripts/update-trust/prepare-installed-layout.mjs';
+// @ts-expect-error Standalone Node packaging script.
+import { assertGeneratedChanges, inspectGeneratedChanges } from '../../scripts/update-trust/builder-control.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..', '..');
 const desktopRoot = path.join(repositoryRoot, 'apps', 'desktop');
@@ -59,9 +61,17 @@ describe('Windows release trust evidence', () => {
     expect(baselineCapture).toBeLessThan(nativeBuild);
     expect(evidenceWriter).toContain('process.env.AION_SOURCE_DIRTY_AT_START ?? process.env.LNWJUD_SOURCE_DIRTY_AT_START');
     expect(evidenceWriter).toContain('workingTreeChangesAtEvidence');
-    expect(payloadBuilder).toContain('assertGeneratedChanges(status)');
+    expect(payloadBuilder).toContain('assertGeneratedChanges(status, { sourceRootPrefix: sourceContext.sourceRootPrefix })');
     expect(payloadBuilder).toContain('await validateGeneratedIdentitySources(root)');
     expect(payloadBuilder).toContain('AION_CI_SOURCE_TREE_DIRTY');
+    const sourceRootPrefix = 'versions/0.1.1-dev/source/';
+    const allowedGenerated = ` M ${sourceRootPrefix}packages/capabilities/src/containment-integrity.generated.ts\0`;
+    const allowedDiagnostics = inspectGeneratedChanges(allowedGenerated, { sourceRootPrefix });
+    expect(allowedDiagnostics[0].normalizedSourceRelativePath).toBe('packages/capabilities/src/containment-integrity.generated.ts');
+    expect(allowedDiagnostics[0].allowlistDecision).toBe('allow');
+    expect(() => assertGeneratedChanges(allowedGenerated, { sourceRootPrefix })).not.toThrow();
+    const unauthorized = ` M ${sourceRootPrefix}packages/capabilities/src/unapproved.generated.ts\0`;
+    expect(() => assertGeneratedChanges(unauthorized, { sourceRootPrefix })).toThrow('UPDATE_BUILDER_EVIDENCE_REFUSED');
   });
 
   it('renames the installed uninstaller to uninstall.exe and rewrites both uninstall registry commands', async () => {

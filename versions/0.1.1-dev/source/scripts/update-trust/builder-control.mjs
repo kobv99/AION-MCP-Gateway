@@ -7,7 +7,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseStrictJson } from './release-envelope.mjs';
-import { readBoundedFile } from './verify-build-evidence.mjs';
+import { readBoundedFile, windowsCanonicalFileIdentityEvidence } from './verify-build-evidence.mjs';
 
 const repository = 'engasnm111/lnwjud';
 const generatedFiles = new Set(['packages/capabilities/src/containment-integrity.generated.ts',
@@ -48,13 +48,22 @@ async function pathValidationEvidence(filename, maximum) {
   catch (error) { return { exists: false, inspectionErrorCode: safeErrorCode(error) }; }
   let canonicalPathStatus = 'inspection_failed';
   let canonicalInspectionErrorCode;
+  let canonicalFileIdentity;
   try {
     const canonical = await realpath(resolved);
-    canonicalPathStatus = canonical === resolved ? 'exact_match'
-      : process.platform === 'win32' && canonical.toLowerCase() === resolved.toLowerCase() ? 'case_only_mismatch' : 'different_path';
+    if (canonical === resolved) canonicalPathStatus = 'exact_match';
+    else if (process.platform === 'win32') {
+      const [requestedIdentity, canonicalIdentity] = await Promise.all([
+        lstat(resolved, { bigint: true }), lstat(canonical, { bigint: true }),
+      ]);
+      canonicalFileIdentity = windowsCanonicalFileIdentityEvidence(resolved, canonical,
+        requestedIdentity, canonicalIdentity);
+      canonicalPathStatus = canonicalFileIdentity.accepted ? 'same_file_identity_alias' : 'identity_unconfirmed';
+    } else canonicalPathStatus = 'different_path';
   } catch (error) { canonicalInspectionErrorCode = safeErrorCode(error); }
   return { exists: true, regularFile: info.isFile(), symbolicLink: info.isSymbolicLink(), hardLinkCount: info.nlink,
     sizeBytes: info.size, sizeLimitPassed: BigInt(info.size) <= maximum, canonicalPathStatus,
+    ...(canonicalFileIdentity === undefined ? {} : { canonicalFileIdentity }),
     ...(canonicalInspectionErrorCode === undefined ? {} : { canonicalInspectionErrorCode }) };
 }
 
@@ -190,11 +199,12 @@ export async function trustedGitSourceContext(sourceRoot, expectedSourceRootPref
       actualIdentity: 'invalid context input', generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
   }
   let repositoryRoot;
+  let repositoryRealPath;
   let sourceRootPrefix;
   try {
     repositoryRoot = git(sourceRoot, ['rev-parse', '--show-toplevel']);
     sourceRootPrefix = git(sourceRoot, ['rev-parse', '--show-prefix']);
-    const repositoryRealPath = await realpath(path.resolve(repositoryRoot));
+    repositoryRealPath = await realpath(path.resolve(repositoryRoot));
     const sourceRealPath = await realpath(path.resolve(sourceRoot));
     const relative = path.relative(repositoryRealPath, sourceRealPath);
     if (relative === '' || path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
@@ -215,7 +225,7 @@ export async function trustedGitSourceContext(sourceRoot, expectedSourceRootPref
       expectedStatus: expectedSourceRootPrefix, actualIdentity: 'repository context unavailable',
       generatedOutputOrigin: null, allowlistDecision: 'deny' }]);
   }
-  return { repositoryRoot: path.resolve(repositoryRoot), sourceRootPrefix };
+  return { repositoryRoot: repositoryRealPath, sourceRootPrefix };
 }
 
 export async function validateGeneratedIdentitySources(source) {
@@ -228,9 +238,13 @@ export async function validateGeneratedIdentitySources(source) {
           : code === 'RELEASE_INPUT_CHANGED' ? 'file_changed_during_validation'
             : code === 'RELEASE_INPUT_INVALID' ? 'unsafe_or_invalid_file'
               : code === 'EACCES' || code === 'EPERM' ? 'access_denied' : 'file_read_failed';
+      const inputFailureCategory = typeof error?.validationFailureCategory === 'string'
+        && /^[a-z][a-z0-9_]{0,79}$/.test(error.validationFailureCategory)
+        ? error.validationFailureCategory : undefined;
       refuse([{ path: relative, validationFailureCategory, errorCode: code,
         expectedIdentity: 'ordinary build input with a bounded SHA-256 identity', actualIdentity: null,
         pathValidationEvidence: await pathValidationEvidence(path.join(source, relative), maximum),
+        ...(inputFailureCategory === undefined ? {} : { inputFailureCategory }),
         generatedOutputOrigin: null, allowlistDecision: 'not_applicable' }]);
     }
   };

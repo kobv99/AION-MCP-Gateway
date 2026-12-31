@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-31T05:23:26.632Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "baseRevision": "1b3d7954c81b3d97230e79b435f5e246788a88bc",
+  "state": "uncommitted-review-candidate",
+  "sourceRoot": "versions/0.1.1-dev/source",
+  "sourceOverlayDigestAlgorithm": "SHA-256 over UTF-8 records ordered by ordinal path string, each path<TAB>fileSha256, LF-delimited with one trailing LF",
+  "baseSourceOverlayDigestSha256": "5b7b2e492f2cb1ecd1dfa20fb70796d9a711c9a572f895514904475c1c36e1d1",
+  "sourceOverlayDigestSha256": "bd82330744b6106c5cdf2aa5c6ea318979e8697b1f5e3895f02b986914e394bc",
+  "sourcePathCount": 7,
+  "addedCount": 0,
+  "modifiedCount": 7,
+  "deletedCount": 0,
+  "sourceFiles": [
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.mjs",
+      "status": "modified",
+      "baseBytes": 9607,
+      "baseSha256": "67032f1cb54a7392260b52a47541e12ca35968b7ce6cacc79072b7c09cf200ce",
+      "bytes": 9848,
+      "sha256": "ca250b1845b8b6b06950553435d7f597ac4c703b7ba689903359308009372025"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "status": "modified",
+      "baseBytes": 14467,
+      "baseSha256": "f76e1206c314aa36b131368ba93cb36e66907b7bf31a32e9a6ee614b16dc9aeb",
+      "bytes": 14907,
+      "sha256": "90c9c90612d83f7986a5b1360e6cfb2c6e9d4cead96d456c23b00cdb07adccaa"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.mjs",
+      "status": "modified",
+      "baseBytes": 27579,
+      "baseSha256": "d6df7d6e93cce9085f8a9b0ad0637bb090eeceabf01a2ff78eae4883a78f691b",
+      "bytes": 28832,
+      "sha256": "f058a92d55f26fe29f677cead2a3b03437b80bdffda1f0f6605c154e1326da55"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/builder-control.test.mjs",
+      "status": "modified",
+      "baseBytes": 26600,
+      "baseSha256": "f1790ef79423a4dc8f0c18edfbef4ead4428fe36701ff0eee3c0c424f131a5a0",
+      "bytes": 27580,
+      "sha256": "190cca9e20066ccc6eab784923bdc815040ef9e39137a406e15971c10e49522a"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/verify-build-evidence.mjs",
+      "status": "modified",
+      "baseBytes": 14473,
+      "baseSha256": "c2f089dc72a32406834ae446bc47914b67bd04de3085074684bbb92f8dc829cc",
+      "bytes": 17727,
+      "sha256": "472352b63814232c5f5912d046496ec577d8d500474688d69aa82ac7a0d948b8"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/scripts/update-trust/verify-build-evidence.test.mjs",
+      "status": "modified",
+      "baseBytes": 6441,
+      "baseSha256": "0bc1c80c41295bd8639863c81372cdec4a9f7a60225b20632d2113b5778a41b2",
+      "bytes": 9039,
+      "sha256": "55abaa19e0f8b2a8b7603ab441df692957b814fea05d10ffcdee05abd288c1f4"
+    },
+    {
+      "path": "versions/0.1.1-dev/source/tests/packaging/windows-trust-evidence.test.ts",
+      "status": "modified",
+      "baseBytes": 17861,
+      "baseSha256": "b8f7872a931f084b60e96e60e9a507f358ca5397e357dd08695e15c1eb5b9d09",
+      "bytes": 19142,
+      "sha256": "71249fa7da512fd462e5820dced004c5e0cf4a7e1d1ccf46b387029d184dad76"
+    }
+  ],
+  "rootWorkflow": {
+    "path": ".github/workflows/aion-v02-candidate-qualification.yml",
+    "sha256": "5c6afa82d593b9c2bb90cce27736ddcdb14c8cd1b09f833a98955035a9fbe015"
+  },
+  "lockfile": {
+    "path": "versions/0.1.1-dev/source/pnpm-lock.yaml",
+    "sha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb"
+  },
+  "completeReviewPatch": {
+    "path": "qualification/AION_V02_WINDOWS_PATH_STABILIZATION.patch",
+    "sha256": "99ce2455e4c4100fd25339d503162c3df3f3619b9943c28078f20042bb22ab36",
+    "bytes": 29637
+  },
+  "historicalCheckpoint": {
+    "commit": "1b3d7954c81b3d97230e79b435f5e246788a88bc",
+    "ciRunId": "52902017354",
+    "failedRequiredGates": [
+      "RELEASE_METADATA",
+      "FOCUSED_REGRESSION",
+      "PACKAGING_REGRESSIONS"
+    ]
+  },
+  "productionExecutionGateEnabled": false,
+  "desktopCoordinatorIntegrationEnabled": false
+}

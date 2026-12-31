@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-31T05:23:26.634Z",
+  "repository": "kobv99/AION-MCP-Gateway",
+  "baseRevision": "1b3d7954c81b3d97230e79b435f5e246788a88bc",
+  "sourceManifestPath": "qualification/AION_V02_WINDOWS_PATH_STABILIZATION_SOURCE_MANIFEST.json",
+  "sourceManifestSha256": "c1545b520d06ff25301126b35dac9da607464c25cd7caf3a2b8c148e41f8a116",
+  "sourceOverlaySha256": "bd82330744b6106c5cdf2aa5c6ea318979e8697b1f5e3895f02b986914e394bc",
+  "reviewPatchPath": "qualification/AION_V02_WINDOWS_PATH_STABILIZATION.patch",
+  "reviewPatchSha256": "99ce2455e4c4100fd25339d503162c3df3f3619b9943c28078f20042bb22ab36",
+  "rootWorkflowSha256": "5c6afa82d593b9c2bb90cce27736ddcdb14c8cd1b09f833a98955035a9fbe015",
+  "lockfileSha256": "feed2a065d31d21113fb609d4c133c69c9b4b9f461ca2cbf87a766d6a59160eb",
+  "environment": {
+    "os": "Windows x64",
+    "existingDependencyInstallUsed": true,
+    "dependencyInstallPerformed": false,
+    "installedRuntimeTouched": false,
+    "hostExecutionPolicyChanged": false
+  },
+  "results": [
+    {
+      "name": "Full workspace lint",
+      "status": "PASS",
+      "diagnostics": 0,
+      "command": "node node_modules/eslint/bin/eslint.js ."
+    },
+    {
+      "name": "TypeScript build check",
+      "status": "PASS",
+      "command": "node node_modules/typescript/bin/tsc --build"
+    },
+    {
+      "name": "Focused transactional and trust regression",
+      "status": "PASS",
+      "passed": 60,
+      "failed": 0,
+      "skipped": 1,
+      "command": "node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs scripts/update-trust/verify-build-evidence.test.mjs",
+      "skipReason": "Windows symbolic-link fixture creation returned EPERM. No host policy or privilege change was attempted."
+    },
+    {
+      "name": "Builder-control, evidence reader, and V3 payload tests",
+      "status": "PASS",
+      "passed": 35,
+      "failed": 0,
+      "skipped": 1,
+      "command": "node --test scripts/update-trust/builder-control.test.mjs scripts/update-trust/verify-build-evidence.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs",
+      "skipReason": "Windows symbolic-link fixture creation returned EPERM. Windows junction rejection passed."
+    },
+    {
+      "name": "Full packaging regression",
+      "status": "PASS",
+      "passed": 106,
+      "failed": 0,
+      "skipped": 2,
+      "command": "node node_modules/vitest/vitest.mjs run tests/packaging/desktop-packaging.test.ts tests/packaging/native-automation-isolation.test.ts tests/packaging/application-storage-seam.test.ts tests/packaging/tunnel-stdio-layout.test.ts tests/packaging/windows-trust-evidence.test.ts tests/packaging/macos-trust-evidence.test.ts tests/packaging/macos-signing-policy.test.ts tests/packaging/linux-trust-evidence.test.ts tests/packaging/av-sensitive-secret-code.test.ts tests/packaging/capture-packaged-runtime-evidence.test.ts tests/packaging/containment-runtime.test.ts tests/packaging/update-worker-runtime.test.ts --exclude=.local-artifacts/** --exclude=.worktrees/** --exclude=.superpowers/** --exclude=.kilo/**"
+    },
+    {
+      "name": "Release metadata and trust suite",
+      "status": "BLOCKED",
+      "passed": 216,
+      "blocked": 2,
+      "actualRunnerFailures": 2,
+      "command": "node --test native/windows-containment-helper/pin/archive-snapshot-fault.test.mjs native/windows-containment-helper/pin/archive-snapshot.test.mjs native/windows-containment-helper/pin/build-selection.test.mjs scripts/update-trust/signing-archive-entries.test.mjs scripts/update-trust/signing-archive-spool.test.mjs scripts/update-trust/signing-artifact-download.test.mjs scripts/update-trust/release-envelope.test.mjs scripts/update-trust/release-identity.test.mjs scripts/update-trust/release-authorization-v2.test.mjs scripts/update-trust/signing-verification-manifest.test.mjs scripts/update-trust/signing-workflow-diagnostic.test.mjs scripts/update-trust/keyfree-signing-evidence.test.mjs scripts/update-trust/keyfree-receipt-consumer.test.mjs scripts/update-trust/pinned-receipt-verifier.test.mjs scripts/update-trust/hosted-receipt-artifact.test.mjs scripts/update-trust/hosted-receipt-zip.test.mjs scripts/update-trust/hosted-receipt-verify.test.mjs scripts/update-trust/protected-source-run.test.mjs scripts/update-trust/source-recovery-contracts.test.mjs scripts/update-trust/build-signing-candidate.test.mjs scripts/update-trust/signing-files-diagnostic.test.mjs scripts/update-trust/pinned-verifier.test.mjs scripts/update-trust/builder-control.test.mjs",
+      "reason": "Two Windows PowerShell child-process tests terminated with PSSecurityException under effective Restricted policy before their mocked network behavior ran. Host ExecutionPolicy was not changed."
+    },
+    {
+      "name": "Native Worker build and contract tests",
+      "status": "PASS",
+      "buildCommand": "dotnet build native/update-worker/tests/WindowsUpdateWorker.Tests.csproj -c Release --no-restore --disable-build-servers -p:UseSharedCompilation=false",
+      "assertions": 55,
+      "cases": [
+        {
+          "name": "aion-authority-contract-tests",
+          "assertions": 11
+        },
+        {
+          "name": "aion-release-authorization-v3-tests",
+          "assertions": 16
+        },
+        {
+          "name": "aion-v3-service-admission-tests",
+          "assertions": 28
+        }
+      ]
+    },
+    {
+      "name": "Windows path and generated identity regression",
+      "status": "PASS",
+      "evidence": "Canonical/long-path alias requires matching nonzero volume and file identifiers, ordinary single-link files, and path-root checks. Distinct file, drive, hard-link, outside-root, traversal and junction negative cases passed."
+    },
+    {
+      "name": "Packaging assertion behavior",
+      "status": "PASS",
+      "passed": 12,
+      "failed": 0,
+      "skipped": 2,
+      "command": "node node_modules/vitest/vitest.mjs run tests/packaging/windows-trust-evidence.test.ts"
+    },
+    {
+      "name": "git diff --check",
+      "status": "PASS",
+      "whitespaceErrors": 0,
+      "note": "Git printed line-ending normalization warnings for three LF working-tree files; no whitespace error was reported."
+    },
+    {
+      "name": "Historical CI actual ZIP and unsigned V3 evidence",
+      "status": "PASS_AT_BASELINE_ONLY",
+      "workflowRunId": "52902017354",
+      "currentOverlayRebuilt": false,
+      "note": "Windows packaging and UNSIGNED_EVIDENCE passed at the historical baseline. They have not been rebuilt from this uncommitted overlay."
+    },
+    {
+      "name": "Windows symlink fixture",
+      "status": "SKIP",
+      "reason": "Host account could not create the symlink fixture (EPERM)."
+    },
+    {
+      "name": "Final-source rerun after distinct-file identity assertion",
+      "status": "PASS",
+      "passed": 60,
+      "failed": 0,
+      "skipped": 1,
+      "command": "node --test apps/desktop/tests/transactional-package-handoff.node.test.mjs apps/desktop/tests/aion-transactional-release-provider.node.test.mjs packages/process/src/windows-update-service-adapter.node.test.mjs scripts/update-trust/build-aion-v3-ci-payload.test.mjs scripts/update-trust/verify-build-evidence.test.mjs",
+      "note": "Full Lint, TypeScript, and the full Packaging regression were rerun after this focused run and passed."
+    }
+  ],
+  "actualWindowsServiceIpcTested": false,
+  "actualReleasePackageBuiltFromCurrentOverlay": false,
+  "ciQualified": false,
+  "productionExecutionGateEnabled": false,
+  "desktopCoordinatorIntegrationEnabled": false,
+  "baseSourceOverlaySha256": "5b7b2e492f2cb1ecd1dfa20fb70796d9a711c9a572f895514904475c1c36e1d1"
+}

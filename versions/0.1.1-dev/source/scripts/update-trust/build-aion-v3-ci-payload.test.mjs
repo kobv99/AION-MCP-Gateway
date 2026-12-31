@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -233,6 +233,11 @@ test('reports generated identity mismatch path and digests while preserving the 
     assert.match(emitted[0].diagnostics[0].expectedDigest, /^[a-f0-9]{64}$/);
     assert.match(emitted[0].diagnostics[0].actualDigest, /^[a-f0-9]{64}$/);
     assert.equal(JSON.stringify(emitted).includes('wrong'), false);
+    const outputNames = await readdir(fixture.outputDirectory);
+    assert.equal(outputNames.includes('AION-RELEASE-V3.payload.ci-unsigned.json'), false,
+      'release evidence must not be emitted when generated identity validation fails');
+    assert.equal(outputNames.includes('AION-RELEASE-V3.payload.ci-unsigned.meta.json'), false,
+      'qualification metadata must not be emitted when generated identity validation fails');
   });
 });
 

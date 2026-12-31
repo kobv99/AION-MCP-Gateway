@@ -238,8 +238,15 @@ test('trusted Git context proves the nested source prefix and rejects a differen
   assert.equal(runGit(['add', '.'], root).status, 0);
   assert.equal(runGit(['commit', '--quiet', '-m', 'fixture baseline'], root).status, 0);
   const context = await trustedGitSourceContext(source, 'versions/0.1.1-dev/source/');
-  assert.equal(path.relative(context.repositoryRoot, source).replaceAll(path.sep, '/') + '/', context.sourceRootPrefix);
+  const canonicalRepositoryRoot = await realpath(context.repositoryRoot);
+  const canonicalSourceRoot = await realpath(source);
+  assert.equal(await realpath(root), canonicalRepositoryRoot, 'Git root must resolve to the fixture repository identity');
+  assert.equal(path.relative(canonicalRepositoryRoot, canonicalSourceRoot).replaceAll(path.sep, '/') + '/', context.sourceRootPrefix,
+    'source prefix comparison must use canonical paths for the same verified repository');
   assert.equal(context.sourceRootPrefix, 'versions/0.1.1-dev/source/');
+  const canonicalContext = await trustedGitSourceContext(canonicalSourceRoot, 'versions/0.1.1-dev/source/');
+  assert.equal(await realpath(canonicalContext.repositoryRoot), canonicalRepositoryRoot);
+  assert.equal(canonicalContext.sourceRootPrefix, context.sourceRootPrefix);
   await assert.rejects(trustedGitSourceContext(source, 'versions/0.1.1-dev/source-code/'), /UPDATE_BUILDER_EVIDENCE_REFUSED/);
 });
 

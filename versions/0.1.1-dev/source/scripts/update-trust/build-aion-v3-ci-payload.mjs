@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, readFile, realpath, writeFile } from 'node:fs/promises';
+import { lstat, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertGeneratedChanges, inspectGeneratedChanges, trustedGitSourceContext,
   validateGeneratedIdentitySources } from './builder-control.mjs';
+import { readBoundedFile } from './verify-build-evidence.mjs';
 
 const repository = 'https://github.com/kobv99/AION-MCP-Gateway';
 const qualificationArtifactName = 'AION-RELEASE-V3.payload.ci-unsigned.json';
@@ -69,12 +70,15 @@ export function createUnsignedAionV3CiPayload(input) {
   };
 }
 
-async function assertOrdinaryFile(filename, expectedDigest, expectedSize) {
-  const metadata = await lstat(filename);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || metadata.size !== expectedSize
-    || await realpath(filename) !== path.resolve(filename)) throw new Error('AION_CI_RELEASE_ARTIFACT_UNSAFE');
-  const digest = await sha256File(filename);
-  if (digest !== expectedDigest) throw new Error('AION_CI_RELEASE_ARTIFACT_DIGEST_MISMATCH');
+async function assertOrdinaryFile(filename, expectedDigest, expectedSize, expectedRoot) {
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || !/^[a-f0-9]{64}$/i.test(expectedDigest)) {
+    throw new Error('AION_CI_RELEASE_ARTIFACT_UNSAFE');
+  }
+  let verified;
+  try { verified = await readBoundedFile(filename, BigInt(expectedSize), expectedRoot); }
+  catch { throw new Error('AION_CI_RELEASE_ARTIFACT_UNSAFE'); }
+  if (verified.sizeBytes !== String(expectedSize)) throw new Error('AION_CI_RELEASE_ARTIFACT_UNSAFE');
+  if (verified.sha256 !== expectedDigest.toLowerCase()) throw new Error('AION_CI_RELEASE_ARTIFACT_DIGEST_MISMATCH');
 }
 
 async function sha256File(filename) {
@@ -131,7 +135,8 @@ export async function buildAionV3CiPayload({ repositoryRoot, installerDirectory,
     throw new Error('AION_CI_PROVENANCE_BINDING_INVALID');
   }
   const artifactPath = path.join(outputDirectory, provenance.updatePayload.name);
-  await assertOrdinaryFile(artifactPath, provenance.updatePayload.sha256, Number(provenance.updatePayload.sizeBytes));
+  await assertOrdinaryFile(artifactPath, provenance.updatePayload.sha256,
+    Number(provenance.updatePayload.sizeBytes), outputDirectory);
   const sequence = Number(process.env.GITHUB_RUN_NUMBER);
   const payload = createUnsignedAionV3CiPayload({
     version,
