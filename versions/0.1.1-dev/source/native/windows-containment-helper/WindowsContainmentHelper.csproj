@@ -22,6 +22,10 @@
     <Compile Include="../update-worker/AionUpdateAuthorityContract.cs" Link="UpdateWorker/AionUpdateAuthorityContract.cs" />
     <Compile Include="../update-worker/AionReleaseAuthorizationV3.cs" Link="UpdateWorker/AionReleaseAuthorizationV3.cs" />
     <Compile Include="../update-worker/AionV3ServiceAdmission.cs" Link="UpdateWorker/AionV3ServiceAdmission.cs" />
+    <Compile Include="../update-worker/AionV3TransactionCoordinator.cs" Link="UpdateWorker/AionV3TransactionCoordinator.cs" />
+    <Compile Include="../update-worker/AionV3ServiceTransactionHandler.cs" Link="UpdateWorker/AionV3ServiceTransactionHandler.cs" />
+    <Compile Include="../update-worker/AionV3StorageMigrationExecution.cs" Link="UpdateWorker/AionV3StorageMigrationExecution.cs" />
+    <Compile Include="../update-worker/UpdateTransactionExecutionCore.cs" Link="UpdateWorker/UpdateTransactionExecutionCore.cs" />
     <Compile Include="../update-worker/AionV3HealthEvidenceContract.cs" Link="UpdateWorker/AionV3HealthEvidenceContract.cs" />
     <Compile Include="../update-worker/ReleaseMetadataVerifier.cs" Link="UpdateWorker/ReleaseMetadataVerifier.cs" />
     <Compile Include="../update-worker/ReleaseAuthorizationV2.cs" Link="UpdateWorker/ReleaseAuthorizationV2.cs" />

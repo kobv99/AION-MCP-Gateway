@@ -99,6 +99,8 @@ internal static class NativeTests
         {
             switch (args[0])
             {
+                case "qualification-service": return QualificationWindowsServiceHost.RunService(args);
+                case "qualification-client": return QualificationWindowsServiceHost.RunClient(args);
                 case "noop": return 0;
                 case "enrollment-ownership": EnrollmentAttestationTests.Ownership(); return 0;
                 case "enrollment-attestation": EnrollmentAttestationTests.Adapter(); return 0;
@@ -117,6 +119,7 @@ internal static class NativeTests
                 case "updater-crash-child": return UpdaterCrashBoundaryFixture.RunChild(args);
                 case "updater-crash-boundaries": UpdaterCrashBoundaryFixture.RunSuite(); return 0;
                 case "update-eligibility-tests": UpdateEligibilityTests.Run(); return 0;
+                case "aion-v3-service-admission-tests": _ = AionV3ServiceAdmissionTests.Run(); return 0;
                 case "native-update-transaction-tests": NativeUpdateTransactionTests.Run(); return 0;
                 case "service-error-reply-timeout": TestBoundedServiceFailureReply().GetAwaiter().GetResult(); return 0;
                 case "pipe-acl": ServicePipeSecurityTests.Run(); return 0;
@@ -847,8 +850,8 @@ internal static class NativeTests
             if (slot == "A")
             {
                 var alias = Path.Combine(root, "helper-alias.exe");
-                File.CreateSymbolicLink(alias, role);
-                if (ServiceEndpointIdentity.InspectSlotImage(alias, programFiles) != result)
+                if (TryCreateFileSymbolicLink(alias, role)
+                    && ServiceEndpointIdentity.InspectSlotImage(alias, programFiles) != result)
                     throw new Exception("A resolved protected slot role was treated as an unmanaged helper");
             }
         }
@@ -859,8 +862,8 @@ internal static class NativeTests
             throw new Exception("A developer directory outside Program Files was interpreted as a protected slot");
         var linked = Path.Combine(programFiles, "lnwjud-linked", "resources", "native-containment", "aion-containment.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(linked)!);
-        File.CreateSymbolicLink(linked, image);
-        ExpectFailure<IOException>(() => WindowsContainmentServiceClient.ValidateServerImage(linked, programFiles, expected), "SERVICE_ENDPOINT_REPARSE_PATH");
+        if (TryCreateFileSymbolicLink(linked, image))
+            ExpectFailure<IOException>(() => WindowsContainmentServiceClient.ValidateServerImage(linked, programFiles, expected), "SERVICE_ENDPOINT_REPARSE_PATH");
         ExpectFailure<IOException>(() => WindowsContainmentServiceClient.ValidateServerImage(image, programFiles, new string('0', 64)), "SERVICE_ENDPOINT_PACKAGE_MISMATCH");
         ExpectFailure<IOException>(() => WindowsContainmentServiceClient.ValidateServerImage(Executable, programFiles, expected), "SERVICE_INSTALL_ROOT_UNPROTECTED");
         WindowsContainmentServiceClient.ValidateServerAccount("S-1-5-18");
@@ -880,6 +883,25 @@ internal static class NativeTests
         var inspect = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { protocol = 3, command = "inspect" });
         if (WindowsContainmentServiceClient.RequestTimeout(inspect) != TimeSpan.FromSeconds(10))
             throw new Exception("Ordinary RPC received the import publication timeout");
+    }
+
+    private static bool TryCreateFileSymbolicLink(string path, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(path, target);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.WriteLine("SKIP symbolic-link subtest: host denied symbolic-link creation");
+            return false;
+        }
+        catch (IOException failure) when ((failure.HResult & 0xffff) == 1314)
+        {
+            Console.WriteLine("SKIP symbolic-link subtest: host lacks symbolic-link privilege");
+            return false;
+        }
     }
 
     private static ServiceAttemptRequest NewServiceAttemptRequest(string attemptId, string reservationKey) =>

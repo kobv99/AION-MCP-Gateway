@@ -6,6 +6,7 @@ namespace Lnwjud.UpdateWorker;
 internal enum UpdateTransactionPhase
 {
     CandidateReady,
+    Aborted,
     QuiesceIntent,
     Quiesced,
     TunnelStopIntent,
@@ -244,15 +245,22 @@ internal sealed record UpdateTransactionJournal(
     TunnelSnapshot Tunnel,
     UpdateTransactionPhase Phase)
 {
-    internal bool IsTerminal => Phase is UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified;
-    internal bool SafeToStart => Phase is UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified;
+    internal bool IsTerminal => Phase is UpdateTransactionPhase.Aborted or UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified;
+    internal bool SafeToStart => Phase is UpdateTransactionPhase.Aborted or UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified;
     internal string Digest => Hash(Encode());
     internal NativeUpdateHealthEvidence? NativeHealth { get; init; }
+    internal string? V3ReceiptBindingSha256 { get; init; }
+    internal string? AuthenticatedCallerSid { get; init; }
+    internal string? V3MigrationContractSha256 { get; init; }
+    internal int? CandidateDataSchema { get; init; }
+    internal bool V3MigrationRequired { get; init; }
+    internal AionV3MigrationJournalState? V3MigrationExecution { get; init; }
 
     internal static UpdateTransactionJournal Create(SlotSelection previousSelection, string previousJournalDigest,
         ProcessOwner owner, string requestId, string releaseId, int policyRevision, string releaseEnvelopeDigest,
         string candidateVersion, string candidateSlotDigest, DataGeneration candidateDataGeneration, TunnelSnapshot tunnel, string transactionId,
-        string maintenanceEpoch, string operationNonce)
+        string maintenanceEpoch, string operationNonce, string? v3ReceiptBindingSha256 = null, string? authenticatedCallerSid = null,
+        string? v3MigrationContractSha256 = null, int? candidateDataSchema = null, bool v3MigrationRequired = false)
     {
         try
         {
@@ -261,7 +269,14 @@ internal sealed record UpdateTransactionJournal(
                 requestId, releaseId, policyRevision, releaseEnvelopeDigest, candidateVersion,
                 previousSelection.Digest, previousSelection.Slot, previousSelection.SlotDigest, previousSelection.DataGeneration,
                 previousSelection.Slot == "A" ? "B" : "A", candidateSlotDigest, candidateDataGeneration,
-                maintenanceEpoch, operationNonce, tunnel, UpdateTransactionPhase.CandidateReady);
+                maintenanceEpoch, operationNonce, tunnel, UpdateTransactionPhase.CandidateReady)
+            {
+                V3ReceiptBindingSha256 = v3ReceiptBindingSha256,
+                AuthenticatedCallerSid = authenticatedCallerSid,
+                V3MigrationContractSha256 = v3MigrationContractSha256,
+                CandidateDataSchema = candidateDataSchema,
+                V3MigrationRequired = v3MigrationRequired,
+            };
             value.Validate();
             if (candidateSlotDigest == previousSelection.SlotDigest) throw new Refusal("UPDATE_TRANSACTION_INVALID");
             return value;
@@ -302,6 +317,44 @@ internal sealed record UpdateTransactionJournal(
         return value;
     }
 
+    internal UpdateTransactionJournal WithV3Migration(AionV3MigrationJournalState migration, string previousDigest,
+        ProcessOwner owner)
+    {
+        if (Phase != UpdateTransactionPhase.TunnelStopped || !V3MigrationRequired || !ValidPreviousDigest(previousDigest))
+            throw new Refusal("AION_UPDATE_MIGRATION_JOURNAL_INVALID");
+        migration.Validate();
+        if (V3MigrationExecution is null)
+        {
+            if (migration.State != "intent") throw new Refusal("AION_UPDATE_MIGRATION_JOURNAL_INVALID");
+        }
+        else
+        {
+            var prior = V3MigrationExecution;
+            if (prior.State != "intent" || migration.State != "complete"
+                || migration.ExecutionAttemptId != prior.ExecutionAttemptId || migration.OwnerAttemptId != prior.OwnerAttemptId
+                || migration.SchemaMappingSha256 != prior.SchemaMappingSha256
+                || migration.ApplicationMigrationRegistrySha256 != prior.ApplicationMigrationRegistrySha256
+                || migration.PreviousDataGenerationId != prior.PreviousDataGenerationId
+                || migration.PreviousDataGenerationManifestSha256 != prior.PreviousDataGenerationManifestSha256
+                || migration.CandidateDataGenerationId != prior.CandidateDataGenerationId
+                || migration.InitialCandidateDataGenerationManifestSha256 != prior.InitialCandidateDataGenerationManifestSha256)
+                throw new Refusal("AION_UPDATE_MIGRATION_JOURNAL_INVALID");
+        }
+        var next = this with
+        {
+            Revision = checked(Revision + 1),
+            PreviousDigest = previousDigest,
+            Owner = owner,
+            CandidateDataGeneration = migration.State == "complete"
+                ? DataGeneration.Create(CandidateDataGeneration.Id, migration.ResultManifestSha256 ?? "")
+                : CandidateDataGeneration,
+            V3MigrationExecution = migration,
+        };
+        migration.ValidateAgainst(next);
+        next.Validate();
+        return next;
+    }
+
     internal byte[] Encode()
     {
         Validate();
@@ -326,9 +379,25 @@ internal sealed record UpdateTransactionJournal(
             ["tunnel"] = EncodeTunnel(Tunnel),
         };
         if (NativeHealth is not null) payload["nativeHealth"] = NativeHealth.Encode();
+        if (V3ReceiptBindingSha256 is not null)
+        {
+            payload["v3ReceiptBindingSha256"] = V3ReceiptBindingSha256;
+            payload["authenticatedCallerSid"] = AuthenticatedCallerSid;
+        }
+        if (V3MigrationContractSha256 is not null)
+        {
+            payload["v3MigrationContractSha256"] = V3MigrationContractSha256;
+            payload["candidateDataSchema"] = CandidateDataSchema;
+        }
+        if (V3MigrationRequired || V3MigrationExecution is not null)
+        {
+            payload["v3MigrationRequired"] = V3MigrationRequired;
+            payload["v3MigrationExecution"] = V3MigrationExecution?.Encode();
+        }
         return Wire.Encode(new JsonObject
         {
-            ["schema"] = 2,
+            ["schema"] = V3MigrationRequired || V3MigrationExecution is not null ? 5
+                : V3MigrationContractSha256 is not null ? 4 : V3ReceiptBindingSha256 is null ? 2 : 3,
             ["installationId"] = InstallationId,
             ["generation"] = Wire.Decimal(Generation),
             ["revision"] = Wire.Decimal(Revision),
@@ -346,14 +415,19 @@ internal sealed record UpdateTransactionJournal(
             if (bytes.Length is 0 or > 65_536) throw new Refusal("UPDATE_TRANSACTION_INVALID");
             var value = Wire.Object(bytes);
             Wire.Fields(value, "schema", "installationId", "generation", "revision", "previousDigest", "owner", "payloadDigest", "payload");
-            if (Wire.Integer(value, "schema") != 2) throw new Refusal("UPDATE_TRANSACTION_INVALID");
+            var schema = Wire.Integer(value, "schema");
+            if (schema is not (2 or 3 or 4 or 5)) throw new Refusal("UPDATE_TRANSACTION_INVALID");
             var actualInstallation = Wire.Text(value, "installationId");
             if (actualInstallation != installationId) throw new Refusal("UPDATE_TRANSACTION_IDENTITY_MISMATCH");
             var payload = value["payload"] as JsonObject ?? throw new Refusal("UPDATE_TRANSACTION_INVALID");
             var fields = new[] { "transactionId", "requestId", "releaseId", "policyRevision", "releaseEnvelopeDigest",
                 "candidateVersion", "previousSelectionDigest", "previousSlot", "previousSlotDigest", "previousDataGeneration", "candidateSlot",
                 "candidateSlotDigest", "candidateDataGeneration", "maintenanceEpoch", "operationNonce", "phase", "tunnel" };
-            Wire.Fields(payload, payload.ContainsKey("nativeHealth") ? [.. fields, "nativeHealth"] : fields);
+            var expectedFields = payload.ContainsKey("nativeHealth") ? [.. fields, "nativeHealth"] : fields;
+            if (schema >= 3) expectedFields = [.. expectedFields, "v3ReceiptBindingSha256", "authenticatedCallerSid"];
+            if (schema >= 4) expectedFields = [.. expectedFields, "v3MigrationContractSha256", "candidateDataSchema"];
+            if (schema == 5) expectedFields = [.. expectedFields, "v3MigrationRequired", "v3MigrationExecution"];
+            Wire.Fields(payload, expectedFields);
             if (Wire.Text(value, "payloadDigest") != Hash(Wire.Encode(payload)))
                 throw new Refusal("UPDATE_TRANSACTION_CHECKSUM_INVALID");
             var result = new UpdateTransactionJournal(actualInstallation,
@@ -372,6 +446,13 @@ internal sealed record UpdateTransactionJournal(
             {
                 NativeHealth = payload.ContainsKey("nativeHealth")
                     ? NativeUpdateHealthEvidence.Decode(payload["nativeHealth"] as JsonObject ?? throw new Refusal("UPDATE_HEALTH_UNVERIFIED")) : null,
+                V3ReceiptBindingSha256 = schema >= 3 ? Wire.Text(payload, "v3ReceiptBindingSha256") : null,
+                AuthenticatedCallerSid = schema >= 3 ? Wire.Text(payload, "authenticatedCallerSid") : null,
+                V3MigrationContractSha256 = schema >= 4 ? Wire.Text(payload, "v3MigrationContractSha256") : null,
+                CandidateDataSchema = schema >= 4 ? Wire.Integer(payload, "candidateDataSchema") : null,
+                V3MigrationRequired = schema == 5 && ReadBoolean(payload, "v3MigrationRequired"),
+                V3MigrationExecution = schema == 5 && payload["v3MigrationExecution"] is JsonObject migration
+                    ? AionV3MigrationJournalState.Decode(migration) : null,
             };
             result.Validate();
             return result;
@@ -396,7 +477,19 @@ internal sealed record UpdateTransactionJournal(
             || PreviousDataGeneration is null || CandidateDataGeneration is null || CandidateDataGeneration.Id == PreviousDataGeneration.Id
             || !CanonicalGuid(MaintenanceEpoch) || !CanonicalGuid(OperationNonce)
             || !Enum.IsDefined(Phase)) throw new Refusal("UPDATE_TRANSACTION_INVALID");
-        _ = StableVersion.Parse(CandidateVersion);
+        if ((V3ReceiptBindingSha256 is null) != (AuthenticatedCallerSid is null)
+            || (V3ReceiptBindingSha256 is not null && (!Wire.Digest(V3ReceiptBindingSha256)
+                || !AionV3ReceiptReplayJournal.ValidCallerSid(AuthenticatedCallerSid!))))
+            throw new Refusal("UPDATE_TRANSACTION_INVALID");
+        if ((V3MigrationContractSha256 is null) != (CandidateDataSchema is null)
+            || (V3MigrationContractSha256 is not null && (V3ReceiptBindingSha256 is null
+                || !Wire.Digest(V3MigrationContractSha256) || CandidateDataSchema is < 1))
+            || V3MigrationRequired && (V3MigrationContractSha256 is null || V3ReceiptBindingSha256 is null)
+            || !V3MigrationRequired && V3MigrationExecution is not null)
+            throw new Refusal("UPDATE_TRANSACTION_INVALID");
+        if (V3MigrationExecution is not null) V3MigrationExecution.ValidateAgainst(this);
+        if (V3ReceiptBindingSha256 is null) _ = StableVersion.Parse(CandidateVersion);
+        else _ = AionSemVersion.Parse(CandidateVersion);
         ValidateOwner(Owner);
         Tunnel.Validate();
         var evidenceRequired = EvidenceRequired(Phase);
@@ -416,8 +509,9 @@ internal sealed record UpdateTransactionJournal(
 
     private static bool CanAdvance(UpdateTransactionPhase current, UpdateTransactionPhase next)
     {
-        if (current is UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified or UpdateTransactionPhase.RollbackUnverified)
+        if (current is UpdateTransactionPhase.Aborted or UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified or UpdateTransactionPhase.RollbackUnverified)
             return false;
+        if ((current, next) == (UpdateTransactionPhase.CandidateReady, UpdateTransactionPhase.Aborted)) return true;
         if (next == UpdateTransactionPhase.RollbackIntent)
             return current is not (UpdateTransactionPhase.RollbackIntent or UpdateTransactionPhase.PreviousSelectionIntent
                 or UpdateTransactionPhase.PreviousSelected or UpdateTransactionPhase.PreviousLaunchIntent
@@ -467,6 +561,7 @@ internal sealed record UpdateTransactionJournal(
     private static string PhaseName(UpdateTransactionPhase phase) => phase switch
     {
         UpdateTransactionPhase.CandidateReady => "candidate-ready",
+        UpdateTransactionPhase.Aborted => "aborted",
         UpdateTransactionPhase.QuiesceIntent => "quiesce-intent",
         UpdateTransactionPhase.Quiesced => "quiesced",
         UpdateTransactionPhase.TunnelStopIntent => "tunnel-stop-intent",
@@ -491,6 +586,7 @@ internal sealed record UpdateTransactionJournal(
     private static UpdateTransactionPhase ParsePhase(string value) => value switch
     {
         "candidate-ready" => UpdateTransactionPhase.CandidateReady,
+        "aborted" => UpdateTransactionPhase.Aborted,
         "quiesce-intent" => UpdateTransactionPhase.QuiesceIntent,
         "quiesced" => UpdateTransactionPhase.Quiesced,
         "tunnel-stop-intent" => UpdateTransactionPhase.TunnelStopIntent,

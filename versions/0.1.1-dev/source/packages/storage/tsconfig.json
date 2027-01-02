@@ -13,5 +13,5 @@
     { "path": "../workspace" }
   ],
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "src/native-migration-test-bridge.ts"]
 }

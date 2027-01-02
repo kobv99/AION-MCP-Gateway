@@ -23,7 +23,9 @@
     <Compile Include="../WindowsContainmentService.cs" Link="WindowsContainmentService.cs" />
     <Compile Include="../UpdateStartupGate.cs" Link="UpdateStartupGate.cs" />
     <Compile Include="../WindowsServiceUpdateRuntime.cs" Link="WindowsServiceUpdateRuntime.cs" />
+    <Compile Include="../WindowsServiceUpdateRequestIdentity.cs" Link="WindowsServiceUpdateRequestIdentity.cs" />
     <Compile Include="../NativeUpdatePayload.cs" Link="NativeUpdatePayload.cs" />
+    <Compile Include="../AionV3PackageTransactionHandoff.cs" Link="AionV3PackageTransactionHandoff.cs" />
     <Compile Include="../NativeUpdateData.cs" Link="NativeUpdateData.cs" />
     <Compile Include="../NativeUpdateAuthorityState.cs" Link="NativeUpdateAuthorityState.cs" />
     <Compile Include="../WindowsServiceUpdateSession.cs" Link="WindowsServiceUpdateSession.cs" />
@@ -40,6 +42,10 @@
     <Compile Include="../../update-worker/AionUpdateAuthorityContract.cs" Link="UpdateWorker/AionUpdateAuthorityContract.cs" />
     <Compile Include="../../update-worker/AionReleaseAuthorizationV3.cs" Link="UpdateWorker/AionReleaseAuthorizationV3.cs" />
     <Compile Include="../../update-worker/AionV3ServiceAdmission.cs" Link="UpdateWorker/AionV3ServiceAdmission.cs" />
+    <Compile Include="../../update-worker/AionV3TransactionCoordinator.cs" Link="UpdateWorker/AionV3TransactionCoordinator.cs" />
+    <Compile Include="../../update-worker/AionV3ServiceTransactionHandler.cs" Link="UpdateWorker/AionV3ServiceTransactionHandler.cs" />
+    <Compile Include="../../update-worker/AionV3StorageMigrationExecution.cs" Link="UpdateWorker/AionV3StorageMigrationExecution.cs" />
+    <Compile Include="../../update-worker/UpdateTransactionExecutionCore.cs" Link="UpdateWorker/UpdateTransactionExecutionCore.cs" />
     <Compile Include="../../update-worker/AionV3HealthEvidenceContract.cs" Link="UpdateWorker/AionV3HealthEvidenceContract.cs" />
     <Compile Include="../../update-worker/ReleaseMetadataVerifier.cs" Link="UpdateWorker/ReleaseMetadataVerifier.cs" />
     <Compile Include="../../update-worker/ReleaseAuthorizationV2.cs" Link="UpdateWorker/ReleaseAuthorizationV2.cs" />
@@ -57,6 +63,8 @@
     <Compile Include="../../update-worker/tests/ReleaseMetadataTests.cs" Link="ReleaseMetadataTests.cs" />
     <Compile Include="../../update-worker/tests/AionUpdateAuthorityContractTests.cs" Link="AionUpdateAuthorityContractTests.cs" />
     <Compile Include="../../update-worker/tests/ReleaseBuildEvidenceTests.cs" Link="ReleaseBuildEvidenceTests.cs" />
+    <Compile Include="../../update-worker/tests/UpdateTransactionJournalTests.cs" Link="UpdateWorkerTests/UpdateTransactionJournalTests.cs" />
+    <Compile Include="../../update-worker/tests/AionV3ServiceAdmissionTests.cs" Link="UpdateWorkerTests/AionV3ServiceAdmissionTests.cs" />
     <Compile Include="../ProfileKey.cs" Link="ProfileKey.cs" />
     <Compile Include="../PinnedDirectory.cs" Link="PinnedDirectory.cs" />
     <Compile Include="../ImportOperations.cs" Link="ImportOperations.cs" />

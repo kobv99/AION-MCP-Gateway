@@ -18,6 +18,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     private UpdateTransactionStore? transactions;
     private NativeUpdateEligibility? eligibility;
     private NativeInstalledUpdate? installed;
+    private AionV3TransactionCoordinator? v3Coordinator;
     private NativePreparation? prepared;
     private NativeDesktopSession? session;
     private string? failure;
@@ -54,6 +55,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
             RestoreReceiptBindings();
             eligibility = NativeUpdateEligibility.Open(store, installed.InstallationId);
             transactions = new UpdateTransactionStore(store, installed.InstallationId);
+            v3Coordinator = new AionV3TransactionCoordinator(transactions, receiptReplayGuard);
             var transaction = transactions.ReadTransaction();
             if (transaction?.Phase == UpdateTransactionPhase.Committed) ReconcileCommittedInstallation(transaction);
             if (transaction is not { SafeToStart: false }
@@ -110,9 +112,9 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
             {
                 "update_enroll" => Enroll(input, caller),
                 "update_prepare" => Prepare(input, caller.Sid),
-                "update_abort" => AbortPreparation(input),
+                "update_abort" => AbortPreparation(input, caller.Sid),
                 "update_execute" => Execute(input, caller.Sid),
-                "update_status" => ReadStatus(input),
+                "update_status" => ReadStatus(input, caller.Sid),
                 "update_boot" => Boot(input, caller.Sid),
                 _ => throw new Refusal("UPDATE_COMMAND_UNSUPPORTED"),
             };
@@ -137,6 +139,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
         NativeInstalledUpdate.Publish(store, "installation", installed.Encode());
         eligibility = NativeUpdateEligibility.Enroll(store, identity, caller.Sid);
         transactions = new UpdateTransactionStore(store, identity);
+        v3Coordinator = new AionV3TransactionCoordinator(transactions, receiptReplayGuard);
         transactions.InitializeSelection(SlotSelection.Create(identity, 1, 1, "none", WindowsStoreIO.CurrentOwner(),
             Guid.NewGuid().ToString("D"), "A", local.Manifest.Sha256, initial));
     }
@@ -183,39 +186,77 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
         var packageDirectory = Wire.Text(input, "packageDirectory");
         using var files = new EnrollmentPackageFiles(packageDirectory);
         var envelope = files.Read(AionV3ServiceAdmission.ReceiptFileName, AionReleaseAuthorizationV3.MaximumEnvelopeBytes);
-        var transactionId = Guid.NewGuid().ToString("D");
+        var requestId = Wire.Text(input, "requestId");
+        var priorBinding = receiptReplayGuard.FindRequest(requestId, sid);
+        var transactionId = priorBinding?.TransactionId ?? Guid.NewGuid().ToString("D");
         var baseline = new AionReleaseBaselineV3(installed.Version!, installed.Sequence,
             new HashSet<string>(installed.FailedCandidates, StringComparer.Ordinal));
+        var selection = transactions.ReadSelection() ?? throw new Refusal("UPDATE_SLOT_SELECTION_MISSING");
+        if (selection.Slot is not ("A" or "B")) throw new Refusal("UPDATE_SLOT_NAME_INVALID");
+        var runtimeLayout = installed.ReadLayout();
+        if (!StringComparer.Ordinal.Equals(selection.SlotDigest, runtimeLayout.Manifest.Sha256))
+            throw new Refusal("AION_UPDATE_RUNTIME_BUILD_IDENTITY_INVALID");
+        var activeSlotPath = Path.Combine(installationRoot, "slots", selection.Slot);
+        var activeManifest = ReadProtected(Path.Combine(activeSlotPath, "manifest.json"),
+            WindowsBaselineLayout.MaximumManifestBytes);
+        NativeUpdatePayload.VerifySlot(activeSlotPath, runtimeLayout.Manifest, runtimeLayout.ReadManifest(activeManifest));
         var installedClient = new AionInstalledClientV3(installed.Version!, AionUpdateAuthorityContract.WorkerProtocol,
-            AionUpdateAuthorityContract.ServiceProtocol, AionUpdateAuthorityContract.AuthorizationProtocolV2, 1);
-        _ = AionV3ServiceAdmission.Admit(envelope,
+            AionUpdateAuthorityContract.ServiceProtocol, AionUpdateAuthorityContract.AuthorizationProtocolV2,
+            installed.DataSchema, selection.SlotDigest);
+        var admitted = AionV3ServiceAdmission.Admit(envelope,
             receipt => AionV3ServiceAdmission.VerifyTransactionalPackage(files, receipt, policy.MaximumPackage),
-            receiptTrust, Now().UnixSeconds, baseline, installedClient, transactionId,
-            Wire.Text(input, "requestId"), receiptReplayGuard);
+            receiptTrust, Now().UnixSeconds, baseline, installedClient, sid, transactionId,
+            requestId, receiptReplayGuard);
+        receiptReplayGuard.RequireBound(admitted.Binding);
+        // The service verifies the ZIP manifest and every package entry itself before the closed
+        // production execution gate is consulted. This is read-only admission work, not staging.
+        using var verifiedPayload = AionV3PackageTransactionHandoff.OpenVerifiedPackage(files, admitted,
+            policy.MaximumPackage, runtimeLayout);
 
         if (!AionV3ServiceAdmission.ProductionExecutionGateEnabled)
             throw new Refusal("AION_UPDATE_PRODUCTION_EXECUTION_GATE_CLOSED");
         throw new Refusal("AION_UPDATE_EXECUTION_UNAVAILABLE");
     }
 
-    private JsonObject AbortPreparation(JsonObject input)
+    private JsonObject AbortPreparation(JsonObject input, string sid)
     {
-        Wire.Fields(input, "transactionId", "challenge");
+        Wire.Fields(input, "transactionId", "challenge", "requestId");
         var id = Wire.Text(input, "transactionId");
+        var durable = transactions?.ReadTransaction();
+        if (durable is { V3ReceiptBindingSha256: not null } && durable.TransactionId == id)
+        {
+            WindowsServiceUpdateRequestIdentity.RequireMatch(Wire.Text(input, "requestId"), durable.RequestId);
+            var aborted = (v3Coordinator ?? new AionV3TransactionCoordinator(transactions!, receiptReplayGuard))
+                .Abort(id, durable.RequestId, sid, durable.V3ReceiptBindingSha256, WindowsStoreIO.CurrentOwner());
+            return new() { ["kind"] = "aborted", ["transactionId"] = aborted.TransactionId,
+                ["requestId"] = aborted.RequestId, ["phase"] = aborted.Phase.ToString(), ["safeToStart"] = aborted.SafeToStart };
+        }
         if (transactions?.ReadTransaction()?.TransactionId == id) throw new Refusal("UPDATE_EXECUTION_ALREADY_STARTED");
         if (prepared is null || prepared.TransactionId != id || prepared.Confirmation != Wire.Text(input, "challenge"))
             throw new Refusal("UPDATE_PREPARATION_UNKNOWN");
+        RequirePreparedAdmission(prepared, sid, id, Wire.Text(input, "requestId"));
+        WindowsServiceUpdateRequestIdentity.RequireMatch(WindowsServiceUpdateRequestIdentity.RequiredRequestId(input), prepared.RequestId);
         prepared.Dispose(); prepared = null;
         return new() { ["kind"] = "aborted", ["transactionId"] = id };
     }
 
     private JsonObject Execute(JsonObject input, string sid)
     {
-        Wire.Fields(input, "transactionId", "challenge");
+        Wire.Fields(input, "transactionId", "challenge", "requestId");
+        var durable = transactions?.ReadTransaction();
+        if (durable is { V3ReceiptBindingSha256: not null } && durable.TransactionId == Wire.Text(input, "transactionId"))
+        {
+            WindowsServiceUpdateRequestIdentity.RequireMatch(Wire.Text(input, "requestId"), durable.RequestId);
+            if (!AionV3ServiceAdmission.ProductionExecutionGateEnabled)
+                throw new Refusal("AION_UPDATE_PRODUCTION_EXECUTION_GATE_CLOSED");
+            throw new Refusal("AION_UPDATE_EXECUTION_UNAVAILABLE");
+        }
         var preparation = prepared ?? throw new Refusal("UPDATE_PREPARATION_MISSING");
         if (installed is null || eligibility is null || transactions is null || store is null || session is null
             || preparation.TransactionId != Wire.Text(input, "transactionId") || preparation.Confirmation != Wire.Text(input, "challenge")
             || preparation.ExpiresAt <= DateTimeOffset.UtcNow || session.Updating) throw new Refusal("UPDATE_CONFIRMATION_INVALID");
+        RequirePreparedAdmission(preparation, sid, Wire.Text(input, "transactionId"), Wire.Text(input, "requestId"));
+        WindowsServiceUpdateRequestIdentity.RequireMatch(WindowsServiceUpdateRequestIdentity.RequiredRequestId(input), preparation.RequestId);
         var position = eligibility.ClosingPosition(sid);
         var selection = transactions.ReadSelection() ?? throw new Refusal("UPDATE_SLOT_SELECTION_MISSING");
         preparation.Package.Files.RecheckAll();
@@ -226,7 +267,8 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
         var transaction = UpdateTransactionJournal.Create(selection, previous?.Digest ?? "none", WindowsStoreIO.CurrentOwner(),
             preparation.RequestId, ReleaseValues.Text(release, "releaseId"), policy.Revision, candidate.EnvelopeSha256,
             ReleaseValues.Text(release, "version"), preparation.Payload.Layout.Manifest.Sha256, preparation.Data,
-            preparation.Tunnel, preparation.TransactionId, position.Epoch, Guid.NewGuid().ToString("D"));
+            preparation.Tunnel, preparation.TransactionId, position.Epoch, Guid.NewGuid().ToString("D"),
+            preparation.V3Binding.BindingSha256, preparation.CallerSid);
         var offer = new JsonObject { ["transactionId"] = transaction.TransactionId, ["packageDirectory"] = preparation.Directory,
             ["previousDataPath"] = installed.DataPath(selection.DataGeneration), ["snapshotDigest"] = null, ["snapshotPath"] = null,
             ["artifactSha256"] = SignedRelease.Identity(release.GetProperty("artifact")).Sha256, ["candidateInstallation"] = null };
@@ -242,27 +284,86 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
 
     private async Task RunTransactionAsync(NativeDesktopSession desktop, NativePreparation preparation, JsonObject offer)
     {
-        string? seal = null;
         try
         {
-            await WaitForOldDesktopAsync(desktop).ConfigureAwait(false);
-            lock (gate)
+            var start = transactions?.ReadTransaction() ?? throw new Refusal("UPDATE_TRANSACTION_MISSING");
+            var core = new UpdateTransactionExecutionCore(transactions!, WindowsStoreIO.CurrentOwner);
+            var actions = new RuntimeExecutionActions(this, desktop, preparation, offer);
+            var result = await core.ExecuteAsync(start, actions).ConfigureAwait(false);
+            if (result.RecoveryRequired)
             {
-                var transaction = transactions!.ReadTransaction()!;
-                seal = eligibility!.Seal(transaction.TransactionId);
-                transaction = Advance(transaction, UpdateTransactionPhase.Quiesced);
-                transaction = Advance(transaction, UpdateTransactionPhase.TunnelStopIntent);
-                transaction = Advance(transaction, UpdateTransactionPhase.TunnelStopped);
-                var profiles = Path.Combine(stateRoot, "profiles"); Directory.CreateDirectory(profiles);
+                lock (gate)
+                {
+                    failure = result.Reason ?? "UPDATE_TRANSACTION_RECOVERY_REQUIRED";
+                    desktop.Ready.TrySetException(new IOException(failure));
+                }
+            }
+        }
+        catch { lock (gate) { failure = "UPDATE_ROLLBACK_UNVERIFIED"; desktop.Ready.TrySetException(new IOException(failure)); } }
+        finally { preparation.Dispose(); }
+    }
+
+    private sealed class RuntimeExecutionActions(WindowsServiceUpdateRuntime runtime, NativeDesktopSession desktop,
+        NativePreparation preparation, JsonObject offer) : IUpdateTransactionExecutionActions
+    {
+        private string? seal;
+        private NativeInstalledUpdate? candidateInstallation;
+
+        public async Task<UpdateDataWriteFenceEvidence?> QuiesceAsync(UpdateTransactionJournal transaction,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await WaitForOldDesktopAsync(desktop).ConfigureAwait(false);
+            // Desktop process exit does not prove every application writer is fenced. V3 migration
+            // remains fail-closed until the service owns and verifies that platform contract.
+            return null;
+        }
+
+        public Task ExecuteMigrationAsync(UpdateTransactionJournal transaction, CancellationToken cancellationToken)
+            => Task.FromException(new Refusal("AION_UPDATE_MIGRATION_EXECUTOR_UNAVAILABLE"));
+
+        public Task<bool> EnsureTrialWriteProtectionAsync(UpdateTransactionJournal transaction,
+            CancellationToken cancellationToken)
+            => Task.FromResult(false);
+
+        public Task StopTunnelAsync(UpdateTransactionJournal transaction, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // No service-owned tunnel stop and observable acknowledgement contract exists. Fail closed
+            // before the core can publish TunnelStopped as an observed lifecycle fact.
+            throw new Refusal("AION_TUNNEL_STOP_UNAVAILABLE");
+        }
+
+        public Task PrepareCandidateAsync(UpdateTransactionJournal transaction, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (transaction.V3MigrationRequired)
+            {
+                var migration = transaction.V3MigrationExecution;
+                if (migration is not { State: "complete" }
+                    || migration.TransactionId != transaction.TransactionId
+                    || migration.RequestId != transaction.RequestId
+                    || migration.CandidateDataGenerationId != transaction.CandidateDataGeneration.Id
+                    || migration.ResultManifestSha256 != transaction.CandidateDataGeneration.ManifestDigest)
+                    throw new Refusal("AION_UPDATE_MIGRATION_RECOVERY_REQUIRED");
+
+                // The storage executor's generation root is not yet bound to the installed profile path.
+                // Never replace its verified result with the legacy clone pipeline.
+                throw new Refusal("AION_UPDATE_MIGRATED_DATA_HANDOFF_UNAVAILABLE");
+            }
+            lock (runtime.gate)
+            {
+                seal = runtime.eligibility!.Seal(transaction.TransactionId);
+                var profiles = Path.Combine(runtime.stateRoot, "profiles"); Directory.CreateDirectory(profiles);
                 var backup = Path.Combine(profiles, Guid.NewGuid().ToString("D"));
                 var digest = NativeUpdateData.CloneNew(Wire.Text(offer, "previousDataPath"), backup, desktop.Token);
                 var candidateData = Path.Combine(profiles, preparation.Data.Id);
                 if (NativeUpdateData.CloneNew(backup, candidateData) != digest) throw new Refusal("UPDATE_PROFILE_COPY_CHANGED");
-                offer["snapshotDigest"] = digest; offer["snapshotPath"] = backup; NativeInstalledUpdate.Publish(store!, "offer", offer);
-                installed = installed! with { DataPaths = new(installed!.DataPaths, StringComparer.Ordinal)
+                offer["snapshotDigest"] = digest; offer["snapshotPath"] = backup; NativeInstalledUpdate.Publish(runtime.store!, "offer", offer);
+                runtime.installed = runtime.installed! with { DataPaths = new(runtime.installed!.DataPaths, StringComparer.Ordinal)
                     { [transaction.PreviousDataGeneration.Id] = backup, [transaction.CandidateDataGeneration.Id] = candidateData } };
-                NativeInstalledUpdate.Publish(store!, "installation", installed.Encode());
-                var slots = Path.Combine(installationRoot, "slots");
+                NativeInstalledUpdate.Publish(runtime.store!, "installation", runtime.installed.Encode());
+                var slots = Path.Combine(runtime.installationRoot, "slots");
                 var target = Path.Combine(slots, transaction.CandidateSlot);
                 if (Directory.Exists(target))
                 {
@@ -271,69 +372,129 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
                     Directory.Move(target, retired);
                 }
                 preparation.Payload.ExtractNewSlot(slots, transaction.CandidateSlot);
-                transaction = Advance(transaction, UpdateTransactionPhase.CandidateSelectionIntent);
-                _ = transactions!.SelectCandidate(transaction, transaction.Digest, transactions.ReadSelection()!.Digest, WindowsStoreIO.CurrentOwner());
-                transaction = Advance(transaction, UpdateTransactionPhase.CandidateSelected);
-                transaction = Advance(transaction, UpdateTransactionPhase.CandidateLaunchIntent);
-                NativeUpdateData.MakeWritable(candidateData, installed.OwnerSid);
-                StartDesktop(desktop, transaction.CandidateSlot, preparation.Payload.Layout, preparation.Data, transaction.CandidateVersion, transaction, false);
             }
-            var evidence = await desktop.Health.Task.WaitAsync(TimeSpan.FromSeconds(120)).ConfigureAwait(false);
-            lock (gate)
+            return Task.CompletedTask;
+        }
+
+        public Task ActivateCandidateAsync(UpdateTransactionJournal transaction, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (transaction.V3ReceiptBindingSha256 is not null)
+                throw new Refusal("AION_UPDATE_TRIAL_WRITE_PROTECTION_UNAVAILABLE");
+            lock (runtime.gate)
             {
-                var transaction = AdvanceHealth(transactions!.ReadTransaction()!, UpdateTransactionPhase.HealthVerified, evidence);
-                transaction = Advance(transaction, UpdateTransactionPhase.CommitIntent);
+                var candidateData = runtime.installed!.DataPath(transaction.CandidateDataGeneration);
+                NativeUpdateData.MakeWritable(candidateData, runtime.installed.OwnerSid);
+                runtime.StartDesktop(desktop, transaction.CandidateSlot, preparation.Payload.Layout,
+                    transaction.CandidateDataGeneration, transaction.CandidateVersion, transaction, false, advanceTransaction: false);
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task<NativeUpdateHealthEvidence> ObserveCandidateAsync(UpdateTransactionJournal transaction,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return desktop.Health.Task.WaitAsync(TimeSpan.FromSeconds(120), cancellationToken);
+        }
+
+        public Task CommitCandidateAsync(UpdateTransactionJournal transaction, NativeUpdateHealthEvidence evidence,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (runtime.gate)
+            {
                 var signed = preparation.Package.Metadata.Candidate;
-                var candidateInstallation = installed! with { Envelope = Convert.ToBase64String(preparation.Package.Files.Read("RELEASE.json", ReleaseSchema.AuthorizationV2().EnvelopeBytes)),
+                candidateInstallation = runtime.installed! with
+                {
+                    Envelope = Convert.ToBase64String(preparation.Package.Files.Read("RELEASE.json", ReleaseSchema.AuthorizationV2().EnvelopeBytes)),
                     IdentityDigest = signed.IdentitySha256, AcceptanceDigest = ReleaseTrustPolicy.Hash(transaction.Encode()),
                     Version = transaction.CandidateVersion, AcceptedAt = Now().UnixSeconds,
-                    Sequence = ReleaseValues.Number(signed.Payload.GetProperty("release"), "releaseSequence"), Purpose = ReleaseAuthorizationPurpose.Update,
+                    Sequence = ReleaseValues.Number(signed.Payload.GetProperty("release"), "releaseSequence"),
+                    Purpose = ReleaseAuthorizationPurpose.Update,
                     Layout = Convert.ToBase64String(preparation.Package.Files.Read("INSTALL-LAYOUT.json", 65536)),
-                    DataPaths = installed.DataPaths.Where(entry => entry.Key == transaction.PreviousDataGeneration.Id || entry.Key == transaction.CandidateDataGeneration.Id)
-                        .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal) };
-                offer["candidateInstallation"] = candidateInstallation.Encode(); NativeInstalledUpdate.Publish(store!, "offer", offer);
-                transaction = AdvanceHealth(transaction, UpdateTransactionPhase.Committed, evidence);
-                installed = candidateInstallation with { AcceptanceDigest = ReleaseTrustPolicy.Hash(transaction.Encode()) };
-                NativeInstalledUpdate.Publish(store!, "installation", installed.Encode());
-                eligibility!.ReopenWithVerifiedWriter(transaction.TransactionId, seal!, desktop.Witness!);
-                desktop.Registered = true; desktop.Updating = false;
-                desktop.Ready.TrySetResult(new() { ["kind"] = "committed", ["safeToStart"] = true, ["transactionId"] = transaction.TransactionId });
+                    DataPaths = runtime.installed.DataPaths.Where(entry => entry.Key == transaction.PreviousDataGeneration.Id
+                        || entry.Key == transaction.CandidateDataGeneration.Id)
+                        .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal),
+                };
+                offer["candidateInstallation"] = candidateInstallation.Encode(); NativeInstalledUpdate.Publish(runtime.store!, "offer", offer);
+            }
+            return Task.CompletedTask;
+        }
+
+        public async Task PrepareRollbackAsync(UpdateTransactionJournal transaction, Exception failure,
+            CancellationToken cancellationToken)
+        {
+            desktop.Process?.Cancel();
+            await WaitForOldDesktopAsync(desktop).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (runtime.gate)
+            {
+                seal ??= runtime.eligibility!.Seal(transaction.TransactionId);
+                runtime.QuarantineCandidate(transaction);
             }
         }
-        catch (Exception error)
-        {
-            try { await RollbackAsync(desktop, seal, error).ConfigureAwait(false); }
-            catch { lock (gate) { failure = "UPDATE_ROLLBACK_UNVERIFIED"; desktop.Ready.TrySetException(new IOException(failure)); } }
-        }
-        finally { preparation.Dispose(); }
-    }
 
-    private async Task RollbackAsync(NativeDesktopSession desktop, string? seal, Exception cause)
-    {
-        desktop.Process?.Cancel();
-        await WaitForOldDesktopAsync(desktop).ConfigureAwait(false);
-        lock (gate)
+        public Task ActivatePreviousAsync(UpdateTransactionJournal transaction, CancellationToken cancellationToken)
         {
-            var transaction = transactions!.ReadTransaction()!;
-            if (transaction.IsTerminal) throw new Refusal("UPDATE_COMMIT_RECOVERY_REQUIRED");
-            seal ??= eligibility!.Seal(transaction.TransactionId);
-            QuarantineCandidate(transaction);
-            transaction = Advance(transaction, UpdateTransactionPhase.RollbackIntent);
-            transaction = Advance(transaction, UpdateTransactionPhase.PreviousSelectionIntent);
-            _ = transactions.SelectPrevious(transaction, transaction.Digest, transactions.ReadSelection()!.Digest, WindowsStoreIO.CurrentOwner());
-            transaction = Advance(transaction, UpdateTransactionPhase.PreviousSelected);
-            transaction = Advance(transaction, UpdateTransactionPhase.PreviousLaunchIntent);
-            PrepareRollbackData(transaction);
-            StartDesktop(desktop, transaction.PreviousSlot, installed!.ReadLayout(), transaction.PreviousDataGeneration, installed.Version!, transaction, true);
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (runtime.gate)
+            {
+                runtime.PrepareRollbackData(transaction);
+                runtime.StartDesktop(desktop, transaction.PreviousSlot, runtime.installed!.ReadLayout(),
+                    transaction.PreviousDataGeneration, runtime.installed.Version!, transaction, true, advanceTransaction: false);
+            }
+            return Task.CompletedTask;
         }
-        var evidence = await desktop.Health.Task.WaitAsync(TimeSpan.FromSeconds(120)).ConfigureAwait(false);
-        lock (gate)
+
+        public Task<NativeUpdateHealthEvidence> ObservePreviousAsync(UpdateTransactionJournal transaction,
+            CancellationToken cancellationToken)
         {
-            var transaction = AdvanceHealth(transactions!.ReadTransaction()!, UpdateTransactionPhase.RollbackVerified, evidence);
-            eligibility!.ReopenWithVerifiedWriter(transaction.TransactionId, seal, desktop.Witness!);
-            desktop.Registered = true; desktop.Updating = false;
-            desktop.Ready.TrySetResult(new() { ["kind"] = "rolled_back", ["safeToStart"] = true, ["transactionId"] = transaction.TransactionId,
-                ["reason"] = cause is Refusal refusal ? refusal.Reason : "UPDATE_CANDIDATE_FAILED" });
+            cancellationToken.ThrowIfCancellationRequested();
+            return desktop.Health.Task.WaitAsync(TimeSpan.FromSeconds(120), cancellationToken);
+        }
+
+        public Task CompleteCommitAsync(UpdateTransactionJournal transaction, NativeUpdateHealthEvidence evidence,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (runtime.gate)
+            {
+                var accepted = candidateInstallation ?? throw new Refusal("UPDATE_COMMIT_STATE_MISSING");
+                runtime.installed = accepted with { AcceptanceDigest = ReleaseTrustPolicy.Hash(transaction.Encode()) };
+                NativeInstalledUpdate.Publish(runtime.store!, "installation", runtime.installed.Encode());
+                runtime.eligibility!.ReopenWithVerifiedWriter(transaction.TransactionId, seal!, desktop.Witness!);
+                desktop.Registered = true; desktop.Updating = false;
+                desktop.Ready.TrySetResult(new() { ["kind"] = "committed", ["safeToStart"] = true,
+                    ["transactionId"] = transaction.TransactionId });
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteRollbackAsync(UpdateTransactionJournal transaction, Exception failure,
+            NativeUpdateHealthEvidence evidence, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (runtime.gate)
+            {
+                runtime.eligibility!.ReopenWithVerifiedWriter(transaction.TransactionId, seal!, desktop.Witness!);
+                desktop.Registered = true; desktop.Updating = false;
+                desktop.Ready.TrySetResult(new() { ["kind"] = "rolled_back", ["safeToStart"] = true,
+                    ["transactionId"] = transaction.TransactionId,
+                    ["reason"] = failure is Refusal refusal ? refusal.Reason : "UPDATE_CANDIDATE_FAILED" });
+            }
+            return Task.CompletedTask;
+        }
+
+        public void Boundary(string name) { }
+
+        public void RollbackUnverified(UpdateTransactionJournal transaction, Exception failure)
+        {
+            lock (runtime.gate)
+            {
+                runtime.failure = "UPDATE_ROLLBACK_UNVERIFIED";
+                desktop.Ready.TrySetException(new IOException(runtime.failure));
+            }
         }
     }
 
@@ -349,20 +510,51 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
         }
     }
 
-    private JsonObject ReadStatus(JsonObject input)
+    private JsonObject ReadStatus(JsonObject input, string sid)
     {
-        Wire.Fields(input, "transactionId");
+        var query = WindowsServiceUpdateStatusQuery.Parse(input);
         var current = transactions?.ReadTransaction();
-        if (current is null || current.TransactionId != Wire.Text(input, "transactionId")) throw new Refusal("UPDATE_TRANSACTION_IDENTITY_MISMATCH");
-        return Status(current);
+        if (current is null)
+            throw new Refusal(query.RequestId is null ? "UPDATE_TRANSACTION_IDENTITY_MISMATCH" : "UPDATE_REQUEST_IDENTITY_UNKNOWN");
+        if (query.TransactionId is not null && current.TransactionId != query.TransactionId)
+            throw new Refusal("UPDATE_TRANSACTION_IDENTITY_MISMATCH");
+        if (query.RequestId is not null && current.RequestId != query.RequestId)
+            throw new Refusal("UPDATE_REQUEST_IDENTITY_MISMATCH");
+        if (current.V3ReceiptBindingSha256 is not null)
+        {
+            if (current.RequestId != query.RequestId || current.AuthenticatedCallerSid != sid)
+                throw new Refusal("AION_UPDATE_TRANSACTION_BINDING_MISMATCH");
+            current = (v3Coordinator ?? new AionV3TransactionCoordinator(transactions!, receiptReplayGuard)).Status(current.TransactionId,
+                current.RequestId, sid, current.V3ReceiptBindingSha256);
+        }
+        return Status(current, query.RequestId is not null);
     }
-    private JsonObject Status(UpdateTransactionJournal current) => new()
+
+    private void RequirePreparedAdmission(NativePreparation preparation, string callerSid, string transactionId, string requestId)
     {
-        ["kind"] = "status",
-        ["transactionId"] = current.TransactionId, ["version"] = current.CandidateVersion, ["phase"] = current.Phase.ToString(),
-        ["generation"] = Wire.Decimal(current.Generation), ["revision"] = Wire.Decimal(current.Revision),
-        ["safeToStart"] = current.SafeToStart && failure is null, ["reason"] = failure,
-    };
+        if (preparation.TransactionId != transactionId || preparation.RequestId != requestId
+            || preparation.CallerSid != callerSid || preparation.V3Binding.TransactionId != transactionId
+            || preparation.V3Binding.RequestId != requestId || preparation.V3Binding.CallerSid != callerSid)
+            throw new Refusal("AION_UPDATE_TRANSACTION_BINDING_MISMATCH");
+        receiptReplayGuard.RequireBound(preparation.V3Binding);
+    }
+    private JsonObject Status(UpdateTransactionJournal current, bool includeRequestId = false)
+    {
+        var result = new JsonObject
+        {
+            ["kind"] = "status",
+            ["transactionId"] = current.TransactionId, ["version"] = current.CandidateVersion, ["phase"] = current.Phase.ToString(),
+            ["generation"] = Wire.Decimal(current.Generation), ["revision"] = Wire.Decimal(current.Revision),
+            ["safeToStart"] = current.SafeToStart && failure is null, ["reason"] = failure,
+        };
+        if (current.V3ReceiptBindingSha256 is not null)
+        {
+            result["recoveryRequired"] = !current.SafeToStart && current.Phase != UpdateTransactionPhase.CandidateReady;
+            result["engineRetryAllowed"] = current.Phase == UpdateTransactionPhase.CandidateReady;
+        }
+        if (includeRequestId) result["requestId"] = current.RequestId;
+        return result;
+    }
     private UpdateTransactionJournal Advance(UpdateTransactionJournal current, UpdateTransactionPhase next)
         => transactions!.PersistTransaction(current.Advance(next, current.Digest, WindowsStoreIO.CurrentOwner()), current.Digest);
     private UpdateTransactionJournal AdvanceHealth(UpdateTransactionJournal current, UpdateTransactionPhase next, NativeUpdateHealthEvidence proof)
@@ -481,6 +673,7 @@ internal sealed partial class WindowsServiceUpdateRuntime : IDisposable
     }
     public void Dispose() { prepared?.Dispose(); session?.Process?.Cancel(); store?.Dispose(); }
     private sealed record NativePreparation(AuthenticatedUpdatePackage Package, NativeUpdatePayload Payload, string TransactionId,
-        string Confirmation, string RequestId, TunnelSnapshot Tunnel, DataGeneration Data, DateTimeOffset ExpiresAt, string Directory) : IDisposable
+        string Confirmation, string RequestId, TunnelSnapshot Tunnel, DataGeneration Data, DateTimeOffset ExpiresAt, string Directory,
+        AionV3TransactionReceiptBinding V3Binding, string CallerSid) : IDisposable
     { public void Dispose() { Payload.Dispose(); Package.Dispose(); } }
 }

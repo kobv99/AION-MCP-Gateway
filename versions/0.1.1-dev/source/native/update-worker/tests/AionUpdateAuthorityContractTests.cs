@@ -32,7 +32,7 @@ internal static class AionUpdateAuthorityContractTests
         Check(AionUpdateAuthorityContract.SourceAuthorityReason([AionUpdateAuthorityContract.Repository]) is null,
             "AION source repository identity is exact");
 
-        using var fixture = new ReleaseMetadataTests.Fixture();
+        using var fixture = new ReleaseMetadataTests.Fixture(authorityRepository: AionUpdateAuthorityContract.Repository);
         var aion = ReleaseTrustPolicy.Parse(Wire.Encode(fixture.Policy));
         Check(aion.Configured && aion.Sources.Single().Repository == AionUpdateAuthorityContract.Repository,
             "AION source policy can be parsed without changing the embedded trust root");

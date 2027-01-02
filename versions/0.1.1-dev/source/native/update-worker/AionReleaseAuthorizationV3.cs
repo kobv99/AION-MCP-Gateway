@@ -41,7 +41,7 @@ internal sealed record AionReleaseReceiptV3(string KeyId, string ReleaseId, stri
 
 internal enum AionClientMigrationDisposition { Compatible, ManualBootstrapRequired, Incompatible }
 internal sealed record AionInstalledClientV3(string Version, int WorkerProtocol, int ServiceProtocol,
-    int AuthorizationProtocol, int DataSchema);
+    int AuthorizationProtocol, int DataSchema, string? RuntimeBuildIdentity = null);
 internal sealed record AionClientMigrationResult(AionClientMigrationDisposition Disposition, string Reason);
 
 internal static class AionClientMigrationContract
@@ -80,11 +80,22 @@ internal static class AionClientMigrationContract
         return new(AionClientMigrationDisposition.Incompatible, "AION_CLIENT_MIGRATION_UNSUPPORTED");
     }
 
-    private static AionSemVersion ParseInstalledClientVersion(string value)
+    internal static AionSemVersion ParseInstalledClientVersion(string value)
     {
         var legacy = Regex.Match(value, "\\A(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.0\\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
         return legacy.Success ? AionSemVersion.Parse(string.Join('.', legacy.Groups[1].Value, legacy.Groups[2].Value, legacy.Groups[3].Value))
             : AionSemVersion.Parse(value);
+    }
+
+    internal static AionSemVersion ParseInstalledStateVersion(string value, int authorizationProtocol)
+    {
+        if (authorizationProtocol == AionReleaseAuthorizationV3.Protocol) return AionSemVersion.Parse(value);
+        if (authorizationProtocol != 2) throw new Refusal("UPDATE_INSTALLATION_INVALID");
+        var legacy = Regex.Match(value, "\\A(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.0\\z",
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        var stable = legacy.Success ? string.Join('.', legacy.Groups[1].Value, legacy.Groups[2].Value, legacy.Groups[3].Value) : value;
+        _ = StableVersion.Parse(stable);
+        return AionSemVersion.Parse(stable);
     }
 }
 

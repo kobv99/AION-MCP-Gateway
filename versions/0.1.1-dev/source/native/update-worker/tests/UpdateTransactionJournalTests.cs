@@ -30,6 +30,31 @@ internal static class UpdateTransactionJournalTests
         Check(decoded.PreviousDataGeneration == previous.DataGeneration
             && decoded.CandidateDataGeneration == transaction.CandidateDataGeneration,
             "journal retains both exact data generations");
+        var callerSid = "S-1-5-21-1001-2002-3003-1001";
+        var v3Transaction = transaction with { V3ReceiptBindingSha256 = Digest('d'), AuthenticatedCallerSid = callerSid };
+        var v3Encoded = v3Transaction.Encode();
+        var v3Decoded = UpdateTransactionJournal.Decode(v3Encoded, Installation);
+        Check(JsonNode.Parse(v3Encoded)!["schema"]!.GetValue<int>() == 3
+            && v3Decoded.V3ReceiptBindingSha256 == Digest('d') && v3Decoded.AuthenticatedCallerSid == callerSid
+            && v3Decoded.Digest == v3Transaction.Digest,
+            "V3 transaction journal persists the receipt binding digest and authenticated caller identity");
+        ExpectRefusal(() => (transaction with { V3ReceiptBindingSha256 = Digest('d') }).Encode(),
+            "UPDATE_TRANSACTION_INVALID", "V3 journal cannot omit its caller identity");
+        ExpectRefusal(() => (transaction with { V3ReceiptBindingSha256 = Digest('d'), AuthenticatedCallerSid = "S-1-5-21-x" }).Encode(),
+            "UPDATE_TRANSACTION_INVALID", "V3 journal rejects malformed caller identity");
+        var tamperedV3 = JsonNode.Parse(v3Encoded)!.AsObject();
+        tamperedV3["payload"]!["v3ReceiptBindingSha256"] = Digest('e');
+        ExpectRefusal(() => UpdateTransactionJournal.Decode(Wire.Encode(tamperedV3), Installation),
+            "UPDATE_TRANSACTION_CHECKSUM_INVALID", "V3 journal payload integrity binds the receipt binding digest");
+        var v4Transaction = v3Transaction with { V3MigrationContractSha256 = Digest('e'), CandidateDataSchema = 2 };
+        var v4Encoded = v4Transaction.Encode();
+        var v4Decoded = UpdateTransactionJournal.Decode(v4Encoded, Installation);
+        Check(JsonNode.Parse(v4Encoded)!["schema"]!.GetValue<int>() == 4
+            && v4Decoded.V3MigrationContractSha256 == Digest('e') && v4Decoded.CandidateDataSchema == 2
+            && v4Decoded.Digest == v4Transaction.Digest,
+            "V3 schema four journals persist migration contract and target data schema with the transaction");
+        ExpectRefusal(() => (v3Transaction with { V3MigrationContractSha256 = Digest('e') }).Encode(),
+            "UPDATE_TRANSACTION_INVALID", "V3 migration binding cannot omit its target data schema");
         ValidateDataGeneration(previous, owner, encoded);
         foreach (var unsupported in new[] { "health-verified", "committed", "rollback-verified" })
             ExpectRefusal(() => UpdateTransactionJournal.Decode(EncodePhase(encoded, unsupported), Installation),

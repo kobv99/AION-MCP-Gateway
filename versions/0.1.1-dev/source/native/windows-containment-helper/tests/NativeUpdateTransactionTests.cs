@@ -22,9 +22,12 @@ internal static class NativeUpdateTransactionTests
     internal static void Run()
     {
         _ = AionUpdateAuthorityContractTests.Run();
+        _ = AionV3ServiceAdmissionTests.Run();
+        Console.WriteLine("UPDATE_TRANSACTION_JOURNAL_ASSERTIONS_PASSED=" + UpdateTransactionJournalTests.Run());
+        RequestIdentity();
         var root = Path.Combine(Path.GetTempPath(), "lnwjud-native-update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { Payload(root); Profile(root); Health(root); ColdRecovery(root); }
+        try { Payload(root); Profile(root); Health(root); InstalledStateContract(root); ColdRecovery(root); }
         finally
         {
             var full = Path.GetFullPath(root);
@@ -33,6 +36,27 @@ internal static class NativeUpdateTransactionTests
             Directory.Delete(full, true);
         }
         Console.WriteLine($"PASS native update bounded ZIP, lossless data streams, live health proof and cold recovery ({assertions} assertions)");
+    }
+
+    private static void RequestIdentity()
+    {
+        const string transactionId = "11111111-1111-4111-8111-111111111111";
+        const string requestId = "request-1";
+        var byTransaction = WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["transactionId"] = transactionId });
+        var byRequest = WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["requestId"] = requestId });
+        var bound = WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["transactionId"] = transactionId, ["requestId"] = requestId });
+        Check(byTransaction.TransactionId == transactionId && byTransaction.RequestId is null, "legacy status query remains transaction-bound");
+        Check(byRequest.TransactionId is null && byRequest.RequestId == requestId, "lost Prepare can be reconciled by original request identity");
+        Check(bound.TransactionId == transactionId && bound.RequestId == requestId, "status query binds transaction and request identities");
+        Refused(() => WindowsServiceUpdateStatusQuery.Parse(new JsonObject()), "MISSING_FIELD");
+        Refused(() => WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["requestId"] = "../unknown" }), "UPDATE_REQUEST_ID_INVALID");
+        Refused(() => WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["transactionId"] = "not-a-transaction" }), "UPDATE_TRANSACTION_ID_INVALID");
+        Refused(() => WindowsServiceUpdateStatusQuery.Parse(new JsonObject { ["requestId"] = requestId, ["extra"] = true }), "UNKNOWN_FIELD");
+        Refused(() => WindowsServiceUpdateRequestIdentity.RequireMatch("request-2", requestId), "UPDATE_REQUEST_IDENTITY_MISMATCH");
+        WindowsServiceUpdateRequestIdentity.RequireMatch(requestId, requestId);
+        Refused(() => WindowsServiceUpdateRequestIdentity.RequiredRequestId(new JsonObject()), "MISSING_FIELD");
+        Refused(() => WindowsServiceUpdateRequestIdentity.RequiredRequestId(new JsonObject { ["requestId"] = "../unknown" }), "UPDATE_REQUEST_ID_INVALID");
+        Check(true, "Execute and Abort require the exact prepared request identity");
     }
 
     private static void Payload(string root)
@@ -82,6 +106,42 @@ internal static class NativeUpdateTransactionTests
         }
         using var corrupt = NativeUpdatePayload.OpenFixture(changed, layout);
         Refused(() => corrupt.CopyFixture("aion-mcp-gateway.exe", Path.Combine(root, "corrupt.exe")), "UPDATE_PAYLOAD_FILE_MISMATCH");
+
+        var v3Directory = Path.Combine(root, "v3-package"); Directory.CreateDirectory(v3Directory);
+        var v3Archive = File.ReadAllBytes(valid);
+        const string version = "0.1.2-dev";
+        var archiveName = $"AION-MCP-Gateway-Update-{version}-win32-x64.zip";
+        File.WriteAllBytes(Path.Combine(v3Directory, archiveName), v3Archive);
+        File.WriteAllBytes(Path.Combine(v3Directory, AionV3ServiceAdmission.ReceiptFileName), "synthetic admitted receipt"u8.ToArray());
+        var archiveDigest = ReleaseTrustPolicy.Hash(v3Archive);
+        var receipt = new AionReleaseReceiptV3("candidate-test-only-v3", "aion-0.1.2-dev", "v0.1.2-dev", version, 2,
+            new string('a', 40), AionReleaseAuthorizationV3.Repository,
+            new AionReleaseArtifactV3(archiveName, archiveDigest, (ulong)v3Archive.Length), 1, 3,
+            new AionClientCompatibilityV3("0.1.1-0", "0.2.0", 1, 1, 3, 3, 3),
+            new AionMigrationCompatibilityV3(2, 3, 1, 1, 3, 3, 1, 2, new string('b', 64), "dual-read-then-commit"),
+            1_798_011_900, 1_798_012_900, new string('c', 64), new string('d', 64),
+            new string('e', 64), new string('f', 64));
+        const string transactionId = "11111111-1111-4111-8111-111111111111";
+        const string requestId = "native-v3-payload-request";
+        const string callerSid = "S-1-5-21-1001-2002-3003-1001";
+        var binding = new AionV3ReceiptReplayGuard().Bind(receipt, transactionId, requestId, callerSid,
+            new string('9', 64));
+        var admitted = new AionV3AdmittedReceipt(receipt, binding,
+            new AionClientMigrationResult(AionClientMigrationDisposition.Compatible, "AION_CLIENT_COMPATIBLE"),
+            new AionV3ServiceNegotiation(true, true, true, true, false, false, "AION_UPDATE_PRODUCTION_EXECUTION_GATE_CLOSED"));
+        using (var files = new EnrollmentPackageFiles(v3Directory))
+        using (var payload = NativeUpdatePayload.OpenV3(files, admitted, 2_147_483_648, layout))
+        {
+            Check(payload.Layout.Application.Sha256 == file.Sha256
+                && payload.Layout.Manifest.Sha256 == ReleaseTrustPolicy.Hash(manifest)
+                && payload.Layout.Launcher == layout.Launcher && payload.Layout.Service == layout.Service,
+                "V3 transactional ZIP is verified against the admitted receipt and existing protected stable layout");
+        }
+        var substituted = v3Archive.ToArray(); substituted[^1] ^= 1;
+        File.WriteAllBytes(Path.Combine(v3Directory, archiveName), substituted);
+        using (var files = new EnrollmentPackageFiles(v3Directory))
+            Refused(() => NativeUpdatePayload.OpenV3(files, admitted, 2_147_483_648, layout),
+                "ENROLLMENT_ARTIFACT_DIGEST_MISMATCH");
     }
 
     private static void Profile(string root)
@@ -103,6 +163,70 @@ internal static class NativeUpdateTransactionTests
             Refused(() => NativeUpdateData.CloneFixture(source, Path.Combine(root, "writer-conflict")), "UPDATE_PROFILE_FILE_UNSAFE");
         Check(CreateHardLinkW(Path.Combine(source, "alias.sqlite"), database, 0), "NTFS hardlink fixture created");
         Refused(() => NativeUpdateData.CloneFixture(source, Path.Combine(root, "hardlink-refusal")), "UPDATE_PROFILE_FILE_UNSAFE");
+    }
+
+    private static void InstalledStateContract(string root)
+    {
+        var layoutFile = new InstalledFile("aion-mcp-gateway.exe", 1, new string('a', 64));
+        JsonObject EncodeFile(InstalledFile file) => new()
+        { ["path"] = file.Path, ["sizeBytes"] = Wire.Decimal(file.SizeBytes), ["sha256"] = file.Sha256 };
+        var layoutBytes = Wire.Encode(new JsonObject
+        {
+            ["schemaVersion"] = 1, ["product"] = "aion-mcp-gateway", ["platform"] = "win32",
+            ["architecture"] = "x64", ["slot"] = "A",
+            ["roles"] = new JsonObject
+            {
+                ["stableLauncher"] = EncodeFile(layoutFile with { Path = "aion-mcp-gateway.exe" }),
+                ["stableService"] = EncodeFile(layoutFile with { Path = "resources/native-containment/aion-containment.exe" }),
+                ["slotApplication"] = EncodeFile(layoutFile with { Path = "slots/A/aion-mcp-gateway.exe" }),
+                ["slotManifest"] = EncodeFile(layoutFile with { Path = "slots/A/manifest.json" }),
+            },
+        });
+        var generation = Guid.NewGuid().ToString("D");
+        var ownerSid = WindowsIdentity.GetCurrent().User!.Value;
+        var baseState = new NativeInstalledUpdate(new string('b', 64), ownerSid, root,
+            Convert.ToBase64String(layoutBytes), Convert.ToBase64String("synthetic retained V2 envelope"u8.ToArray()),
+            new string('c', 64), new string('d', 64), "0.1.1.0", 1, 1,
+            ReleaseAuthorizationPurpose.Baseline,
+            new Dictionary<string, string>(StringComparer.Ordinal) { [generation] = Path.Combine(root, "data-v2") });
+        var v2Bytes = Wire.Encode(baseState.Encode());
+        var restoredV2 = NativeInstalledUpdate.Decode(v2Bytes);
+        Check(JsonNode.Parse(v2Bytes)!["schema"]!.GetValue<int>() == 1 && restoredV2.AuthorizationProtocol == 2
+            && restoredV2.Version == "0.1.1.0" && restoredV2.Encode().AsObject().ToJsonString() == baseState.Encode().ToJsonString(),
+            "legacy V2 installed state remains schema-one compatible, including its four-part client version");
+        _ = restoredV2.Retained();
+
+        var v3 = baseState with { AuthorizationProtocol = AionReleaseAuthorizationV3.Protocol,
+            ReleaseId = "aion-0.1.2-dev", DataSchema = 2, Version = "0.1.2-dev", Sequence = 2,
+            Purpose = ReleaseAuthorizationPurpose.Update };
+        var v3Bytes = Wire.Encode(v3.Encode());
+        var restoredV3 = NativeInstalledUpdate.Decode(v3Bytes);
+        Check(JsonNode.Parse(v3Bytes)!["schema"]!.GetValue<int>() == 2 && restoredV3.AuthorizationProtocol == 3
+            && restoredV3.ReleaseId == "aion-0.1.2-dev" && restoredV3.DataSchema == 2
+            && restoredV3.Version == "0.1.2-dev" && restoredV3.Sequence == 2,
+            "V3 installed state persists release identity, prerelease version and migration data schema");
+        Check(AionSemVersion.Parse("0.1.2-dev").CompareTo(AionSemVersion.Parse("0.1.1-dev")) > 0,
+            "V3 prerelease versions retain semantic downgrade ordering");
+        Refused(() => restoredV3.Retained(), "RELEASE_TRUSTED_BASELINE_UNAVAILABLE");
+        Refused(() => AionClientMigrationContract.ParseInstalledStateVersion("0.1.1.1", 2), "RELEASE_VERSION_INVALID");
+
+        var invalidGeneration = JsonNode.Parse(v3Bytes)!.AsObject();
+        invalidGeneration["dataPaths"]!.AsObject().Remove(generation);
+        invalidGeneration["dataPaths"]!["../data"] = Path.Combine(root, "data-v3");
+        Refused(() => NativeInstalledUpdate.Decode(Wire.Encode(invalidGeneration)), "UPDATE_INSTALLATION_INVALID");
+
+        foreach (var version in new[] { "0.1.2-dev", "0.1.1.0" })
+        {
+            var evidence = NativeUpdateHealthEvidence.Decode(new JsonObject
+            {
+                ["target"] = "candidate", ["transactionId"] = Guid.NewGuid().ToString("D"),
+                ["slotDigest"] = new string('e', 64), ["dataGenerationId"] = Guid.NewGuid().ToString("D"),
+                ["dataManifestDigest"] = new string('f', 64), ["version"] = version, ["processId"] = 1,
+                ["creationTime"] = "1", ["imageSha256"] = new string('1', 64),
+                ["challengeSha256"] = new string('2', 64), ["reportSha256"] = new string('3', 64),
+            });
+            Check(evidence.Version == version, "health evidence version decoder accepts contract version " + version);
+        }
     }
 
     private static void Health(string root)

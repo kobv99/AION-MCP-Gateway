@@ -101,7 +101,7 @@ function preparedReply(requestId, receipt) {
 }
 
 function statusReply(phase = 'committed') {
-  return { kind: 'status', transactionId, version: release.version, phase,
+  return { kind: 'status', transactionId, requestId: 'aion-handoff-request-01', version: release.version, phase,
     generation: '4', revision: '9', safeToStart: phase === 'committed', reason: null };
 }
 

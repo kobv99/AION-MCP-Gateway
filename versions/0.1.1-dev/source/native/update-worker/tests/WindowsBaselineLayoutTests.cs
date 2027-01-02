@@ -52,7 +52,7 @@ internal static class WindowsBaselineLayoutTests
         Check(files.Count == 3 && files["empty.txt"].SizeBytes == 0 && files["aion-mcp-gateway.exe"].Sha256 == appHash, "complete inventory and zero-byte files");
         var changed = bytes.ToArray(); changed[0] ^= 1;
         Refused(() => valid.ReadManifest(changed), "manifest byte tampering");
-        InvalidManifest(Manifest(File("LNWJUD.EXE", 2)), "case-colliding files");
+        InvalidManifest(Manifest(File("AION-MCP-GATEWAY.EXE", 2)), "case-colliding files");
         InvalidManifest(Manifest(File("resources"), File("resources/app.asar")), "file used as directory");
         InvalidManifest(Manifest(File("resources/app.asar"), File("resources")), "directory used as file");
         InvalidManifest(Manifest(File("resources/a"), File("RESOURCES/b")), "case-colliding directories");

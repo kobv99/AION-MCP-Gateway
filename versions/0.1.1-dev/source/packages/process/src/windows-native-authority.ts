@@ -6,8 +6,10 @@ import { createRequire } from 'node:module';
 import { PathExecutableResolver } from './executable-resolver.js';
 import { toWindowsSpawnInvocation } from './windows-spawn.js';
 import { serviceEndpointFailure, serviceResponseFailure } from './windows-native-rpc-failure.js';
+import { windowsContainmentRequestTimeoutMs } from './windows-service-request-timeout.js';
 import type { WindowsContainedLaunch, WindowsContainedLaunchInput } from './windows-contained-launch.js';
 import type { WindowsUpdateServiceRequest } from './windows-update-service-contract.js';
+export { WINDOWS_UPDATE_SERVICE_LONG_REQUEST_TIMEOUT_MS, windowsContainmentRequestTimeoutMs } from './windows-service-request-timeout.js';
 export type { WindowsUpdateServiceRequest } from './windows-update-service-contract.js';
 
 export interface NativeAttemptBinding {
@@ -465,8 +467,7 @@ class ProcessWindowsContainmentServiceClient implements WindowsContainmentServic
       // A Windows service process launch can incur antivirus/profile activation
       // latency. Bound run separately from short observation RPCs; failure
       // remains termination_unknown and never authorizes a duplicate launch.
-      const completion = childCompletion(child, request.command === 'control' ? 120_000
-        : ['run', 'mcp_close_child', 'mcp_close_connection'].includes(request.command) ? 40_000 : 15_000);
+      const completion = childCompletion(child, windowsContainmentRequestTimeoutMs(request.command));
       const input = command === 'service-rpc' ? writePrivateFrame(child, payload, true) : Promise.resolve().then(() => {
         child.stdin?.on('error', () => undefined);
         child.stdin?.end();

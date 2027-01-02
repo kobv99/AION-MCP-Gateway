@@ -39,7 +39,8 @@ internal sealed record NativeUpdateHealthEvidence
             || (transaction.Tunnel.Enabled && profile != transaction.Tunnel.ProfileDigest)
             || (transaction.Tunnel.WasConnected && !connected) || (!transaction.Tunnel.Enabled && connected)
             || !witness.ObserveRunning()) throw new Refusal("UPDATE_HEALTH_UNVERIFIED");
-        _ = StableVersion.Parse(expectedVersion);
+        _ = AionClientMigrationContract.ParseInstalledStateVersion(expectedVersion,
+            transaction.V3ReceiptBindingSha256 is null ? 2 : AionReleaseAuthorizationV3.Protocol);
         return new(previous ? "previous" : "candidate", transaction.TransactionId,
             previous ? transaction.PreviousSlotDigest : transaction.CandidateSlotDigest, data.Id, data.ManifestDigest,
             expectedVersion, witness.ProcessId, witness.CreationTime, witness.ImageSha256,
@@ -72,7 +73,7 @@ internal sealed record NativeUpdateHealthEvidence
             Wire.Text(value, "slotDigest"), Wire.Text(value, "dataGenerationId"), Wire.Text(value, "dataManifestDigest"),
             Wire.Text(value, "version"), Wire.Integer(value, "processId"), Wire.Text(value, "creationTime"),
             Wire.Text(value, "imageSha256"), Wire.Text(value, "challengeSha256"), Wire.Text(value, "reportSha256"));
-        _ = StableVersion.Parse(result.Version);
+        _ = AionClientMigrationContract.ParseInstalledClientVersion(result.Version);
         return result;
     }
 }

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "rootDir": "src",
+    "outDir": "./dist/.local-test-builds/storage-native-migration-test-r6"
+  },
+  "references": [],
+  "include": ["src/native-migration-test-bridge.ts"],
+  "exclude": []
+}

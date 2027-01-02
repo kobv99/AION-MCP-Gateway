@@ -199,7 +199,8 @@ function makeSyntheticBridge(receiptPublicKey, options = {}) {
       }
       if (request.command === 'update_status') {
         statusCount += 1;
-        return { kind: 'status', transactionId: '11111111-1111-4111-8111-111111111111', version: release.version,
+        return { kind: 'status', transactionId: '11111111-1111-4111-8111-111111111111',
+          requestId: request.update.requestId, version: release.version,
           phase: 'committed', generation: '4', revision: '9', safeToStart: true, reason: null };
       }
       throw new Error(`UNEXPECTED_SERVICE_COMMAND:${request.command}`);

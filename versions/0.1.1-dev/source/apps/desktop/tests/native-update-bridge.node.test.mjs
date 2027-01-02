@@ -76,7 +76,7 @@ function preparedReply(requestId = 'aion-bridge-request-01') {
 }
 
 function statusReply() {
-  return { kind: 'status', transactionId, version: '0.1.2-beta.1', phase: 'installing',
+  return { kind: 'status', transactionId, requestId: 'aion-bridge-request-01', version: '0.1.2-beta.1', phase: 'installing',
     generation: '4', revision: '9', safeToStart: false, reason: null };
 }
 
@@ -160,6 +160,10 @@ test('drives a synthetic Desktop, Worker and existing Service protocol transacti
   assert.deepEqual(transport.calls.map((request) => request.command), [
     'update_capabilities', 'update_prepare', 'update_execute', 'update_status', 'update_boot', 'update_health',
   ]);
+  assert.deepEqual(transport.calls.find((request) => request.command === 'update_execute')?.update,
+    { transactionId, requestId: 'aion-bridge-request-01', challenge });
+  assert.deepEqual(transport.calls.find((request) => request.command === 'update_status')?.update,
+    { transactionId, requestId: 'aion-bridge-request-01' });
   assert.ok(workerProbes >= 6);
 });
 
@@ -196,6 +200,42 @@ test('reconciles a lost Execute response through Status without retrying Execute
   assert.deepEqual(transport.calls.map((request) => request.command), [
     'update_capabilities', 'update_prepare', 'update_execute', 'update_capabilities', 'update_status',
   ]);
+});
+
+test('routes Abort through the existing Service protocol once and prevents a later Execute', async () => {
+  const transport = serviceTransport(async (request) => {
+    if (request.command === 'update_capabilities') return serviceCapabilities();
+    if (request.command === 'update_prepare') return preparedReply(request.update.requestId);
+    if (request.command === 'update_abort') return { kind: 'aborted', transactionId };
+    throw new Error('UNEXPECTED_SERVICE_COMMAND');
+  });
+  const bridge = new AionWindowsUpdateTransactionBridge(async () => workerCapability(), workerVerified,
+    new AionUpdateServiceAdapter(transport, 100));
+
+  await bridge.prepare(prepareInput());
+  await Promise.all([bridge.abort(transactionId, challenge), bridge.abort(transactionId, challenge)]);
+  await assert.rejects(bridge.execute(transactionId, challenge), /AION_UPDATE_ABORT_ALREADY_REQUESTED/);
+  assert.deepEqual(transport.calls.map((request) => request.command), [
+    'update_capabilities', 'update_prepare', 'update_abort',
+  ]);
+  assert.deepEqual(transport.calls.find((request) => request.command === 'update_abort')?.update,
+    { transactionId, requestId: 'aion-bridge-request-01', challenge });
+});
+
+test('routes request-id recovery through existing Status and never retries Prepare', async () => {
+  const transport = serviceTransport(async (request) => {
+    if (request.command === 'update_capabilities') return serviceCapabilities();
+    if (request.command === 'update_status') return statusReply();
+    throw new Error('UNEXPECTED_SERVICE_COMMAND');
+  });
+  const bridge = new AionWindowsUpdateTransactionBridge(async () => workerCapability(), workerVerified,
+    new AionUpdateServiceAdapter(transport, 100));
+
+  const status = await bridge.reconcileRequest('aion-bridge-request-01');
+  assert.equal(status.requestId, 'aion-bridge-request-01');
+  assert.deepEqual(transport.calls.map((request) => request.command), ['update_capabilities', 'update_status']);
+  assert.deepEqual(transport.calls.find((request) => request.command === 'update_status')?.update,
+    { requestId: 'aion-bridge-request-01' });
 });
 
 test('retries negotiation after an initial transport disconnect', async () => {

@@ -1,0 +1,434 @@
+name: AION V0.2 Windows Operational Qualification Evidence
+
+on:
+  push:
+    branches:
+      - lab/v0.2-operational-qualification
+    paths:
+      - '.github/workflows/aion-v02-windows-operational-qualification.yml'
+      - 'versions/0.1.1-dev/source/**'
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact 40-character commit SHA to qualify
+        required: false
+        type: string
+      confirm_execution:
+        description: Confirm isolated synthetic Windows qualification run
+        required: false
+        default: 'no'
+        type: choice
+        options:
+          - no
+          - yes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aion-v02-windows-operational-qualification-${{ github.event_name }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: versions/0.1.1-dev/source
+
+jobs:
+  windows-operational-evidence:
+    name: Windows Server 2025 isolated operational evidence
+    if: ${{ github.ref == 'refs/heads/lab/v0.2-operational-qualification' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_execution == 'yes')) }}
+    runs-on: windows-2025
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the dispatched commit without persisted credentials
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact event SHA, repository, branch, and clean checkout
+        id: exact-source
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          EVENT_SHA: ${{ github.sha }}
+          EVENT_REPOSITORY: ${{ github.repository }}
+          EVENT_REF: ${{ github.ref }}
+        run: |
+          if ($env:EVENT_REPOSITORY -ne 'kobv99/AION-MCP-Gateway') { throw 'AION_QUALIFICATION_REPOSITORY_MISMATCH' }
+          if ($env:EVENT_REF -ne 'refs/heads/lab/v0.2-operational-qualification') { throw 'AION_QUALIFICATION_BRANCH_MISMATCH' }
+          if ($env:EVENT_SHA -notmatch '^[a-f0-9]{40}$') { throw 'AION_QUALIFICATION_EVENT_SHA_INVALID' }
+          if ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:EXPECTED_COMMIT -notmatch '^[a-f0-9]{40}$' -or $env:EVENT_SHA -ne $env:EXPECTED_COMMIT) {
+              throw 'AION_QUALIFICATION_EXACT_SHA_MISMATCH'
+            }
+            $expected = $env:EXPECTED_COMMIT
+          } elseif ($env:EVENT_NAME -eq 'push') {
+            if (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_COMMIT) -and $env:EXPECTED_COMMIT -ne $env:EVENT_SHA) {
+              throw 'AION_QUALIFICATION_PUSH_SHA_INPUT_MISMATCH'
+            }
+            $expected = $env:EVENT_SHA
+          } else { throw 'AION_QUALIFICATION_EVENT_UNSUPPORTED' }
+          $head = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $head -ne $expected -or $env:GITHUB_SHA -ne $expected) {
+            throw 'AION_QUALIFICATION_CHECKOUT_SHA_MISMATCH'
+          }
+          $status = @(git status --porcelain=v1 --untracked-files=normal)
+          if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'AION_QUALIFICATION_CHECKOUT_DIRTY' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('AION_QUALIFICATION_SOURCE_SHA=' + $expected) -Encoding utf8
+
+      - name: Capture committed Native Worker identity
+        id: worker-pin
+        if: ${{ steps.exact-source.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $pinPath = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts'
+          if (-not (Test-Path -LiteralPath $pinPath -PathType Leaf)) { throw 'AION_NATIVE_UPDATE_WORKER_COMMITTED_PIN_MISSING' }
+          $pinText = Get-Content -LiteralPath $pinPath -Raw
+          $matches = [regex]::Matches($pinText, "UPDATE_WORKER_SHA256\s*=\s*'([a-f0-9]{64})'")
+          if ($matches.Count -ne 1) { throw 'AION_NATIVE_UPDATE_WORKER_COMMITTED_PIN_INVALID' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('AION_COMMITTED_UPDATE_WORKER_SHA256=' + $matches[0].Groups[1].Value) -Encoding utf8
+
+      - name: Capture sanitized Windows runner capabilities
+        id: capability
+        continue-on-error: true
+        run: |
+          ./scripts/qualification/capture-windows-runner-capabilities.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'aion-v02-windows-capabilities.json')
+
+      - name: Set up Node.js 24
+        id: node
+        continue-on-error: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Set up .NET 8
+        id: dotnet
+        continue-on-error: true
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install pinned Cosign verifier
+        id: cosign-install
+        continue-on-error: true
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.5
+
+      - name: Record Cosign version and binary digest
+        id: cosign-toolchain
+        continue-on-error: true
+        run: |
+          $command = Get-Command cosign -CommandType Application -ErrorAction Stop
+          $resolved = (Resolve-Path -LiteralPath $command.Source -ErrorAction Stop).Path
+          $versionText = (& $resolved version 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '(?m)(^|\s)v?3\.1\.5(?:\s|$)') { throw 'AION_COSIGN_VERSION_MISMATCH' }
+          $digest = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -notmatch '^[a-f0-9]{64}$') { throw 'AION_COSIGN_DIGEST_INVALID' }
+          $evidencePath = Join-Path $env:RUNNER_TEMP 'aion-v02-cosign-toolchain.json'
+          [ordered]@{ schemaVersion = 1; tool = 'cosign'; version = 'v3.1.5'; sha256 = $digest; installerAction = 'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab' } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $evidencePath -Encoding utf8
+          Write-Output ('AION_COSIGN_TOOL_SHA256=' + $digest)
+
+      - name: Set up pinned pnpm 10.15.0
+        id: pnpm
+        continue-on-error: true
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 10.15.0
+          run_install: false
+
+      - name: Install frozen dependencies without lifecycle scripts
+        id: dependencies
+        if: ${{ steps.node.outcome == 'success' && steps.pnpm.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install pinned Electron runtime for package build
+        id: electron
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm --filter @aion/desktop run electron:install
+
+      - name: Run full configured workspace lint
+        id: lint
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm lint
+
+      - name: Run full workspace TypeScript check
+        id: typecheck
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm typecheck
+
+      - name: Build containment helper and native update worker
+        id: native-build
+        if: ${{ steps.dependencies.outcome == 'success' && steps.dotnet.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          pnpm prepare:containment
+          if ($LASTEXITCODE -ne 0) { throw 'AION_CONTAINMENT_BUILD_FAILED' }
+          pnpm prepare:update-worker
+          if ($LASTEXITCODE -ne 0) { throw 'AION_UPDATE_WORKER_BUILD_FAILED' }
+
+      - name: Verify Native Worker bytes against committed identity
+        id: worker-identity
+        if: ${{ steps.native-build.outcome == 'success' && steps.worker-pin.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $worker = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/native/update-worker/artifacts/win-x64/aion-update-worker.exe'
+          if (-not (Test-Path -LiteralPath $worker -PathType Leaf)) { throw 'AION_NATIVE_UPDATE_WORKER_MISSING' }
+          $item = Get-Item -LiteralPath $worker
+          if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'AION_NATIVE_UPDATE_WORKER_REPARSE_POINT' }
+          $actual = (Get-FileHash -LiteralPath $worker -Algorithm SHA256).Hash.ToLowerInvariant()
+          $generated = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/apps/desktop/src/main/update-worker-integrity.generated.ts'
+          $generatedText = Get-Content -LiteralPath $generated -Raw
+          $matches = [regex]::Matches($generatedText, "UPDATE_WORKER_SHA256\s*=\s*'([a-f0-9]{64})'")
+          if ($matches.Count -ne 1 -or $actual -ne $env:AION_COMMITTED_UPDATE_WORKER_SHA256 -or $matches[0].Groups[1].Value -ne $env:AION_COMMITTED_UPDATE_WORKER_SHA256) {
+            throw 'AION_NATIVE_UPDATE_WORKER_PIN_MISMATCH'
+          }
+          Write-Output ('AION_NATIVE_UPDATE_WORKER_SHA256=' + $actual)
+          Write-Output 'AION_NATIVE_UPDATE_WORKER_PIN_MATCH=VERIFIED'
+
+      - name: Compile the isolated storage migration test bridge
+        id: migration-bridge
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          pnpm exec tsc --project packages/storage/tsconfig.native-migration-test-bridge.json
+          if ($LASTEXITCODE -ne 0) { throw 'AION_STORAGE_TEST_BRIDGE_BUILD_FAILED' }
+          $worker = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/packages/storage/dist/.local-test-builds/storage-native-migration-test-r6/native-migration-test-bridge.js'
+          if (-not (Test-Path -LiteralPath $worker -PathType Leaf)) { throw 'AION_STORAGE_TEST_BRIDGE_MISSING' }
+          $digest = (Get-FileHash -LiteralPath $worker -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -notmatch '^[a-f0-9]{64}$') { throw 'AION_STORAGE_TEST_BRIDGE_DIGEST_INVALID' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('AION_STORAGE_MIGRATION_WORKER=' + $worker) -Encoding utf8
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value ('AION_STORAGE_MIGRATION_WORKER_SHA256=' + $digest) -Encoding utf8
+
+      - name: Run storage package regressions
+        id: storage-tests
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm --filter @aion/storage test
+
+      - name: Run transactional release regressions
+        id: release-tests
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm test:update-transactional-release
+
+      - name: Run release metadata and trust regressions
+        id: trust-tests
+        if: ${{ steps.dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm test:update-release-metadata
+
+      - name: Run Native Worker full harness and V3 admission suite
+        id: native-worker-tests
+        if: ${{ steps.native-build.outcome == 'success' && steps.migration-bridge.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $project = 'native/update-worker/tests/WindowsUpdateWorker.Tests.csproj'
+          dotnet build $project -c Release --disable-build-servers -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'AION_NATIVE_WORKER_TEST_BUILD_FAILED' }
+          $worker = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/native/update-worker/artifacts/win-x64/aion-update-worker.exe'
+          if (-not (Test-Path -LiteralPath $worker -PathType Leaf)) { throw 'AION_NATIVE_UPDATE_WORKER_MISSING' }
+          dotnet run --project $project -c Release --no-build --no-restore -- $worker 'tests/fixtures/update-release/metadata-v1.json'
+          if ($LASTEXITCODE -ne 0) { throw 'AION_NATIVE_WORKER_FULL_HARNESS_FAILED' }
+          dotnet run --project $project -c Release --no-build --no-restore -- aion-v3-service-admission-tests
+          if ($LASTEXITCODE -ne 0) { throw 'AION_NATIVE_WORKER_V3_ADMISSION_FAILED' }
+
+      - name: Run native containment process and pipe component regressions
+        id: containment-tests
+        if: ${{ steps.dotnet.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $project = 'native/windows-containment-helper/tests/ContainmentNativeTests.csproj'
+          dotnet build $project -c Release --disable-build-servers -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'AION_CONTAINMENT_TEST_BUILD_FAILED' }
+          $testExecutable = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/native/windows-containment-helper/tests/bin/Release/net8.0/win-x64/ContainmentNativeTests.exe'
+          if (-not (Test-Path -LiteralPath $testExecutable -PathType Leaf)) { throw 'AION_CONTAINMENT_TEST_APPHOST_MISSING' }
+          foreach ($case in @('inline-process-tests', 'pipe-session-tests')) {
+            & $testExecutable $case
+            if ($LASTEXITCODE -ne 0) { throw ('AION_CONTAINMENT_TEST_FAILED:' + $case) }
+            if ($case -eq 'inline-process-tests') {
+              Add-Content -LiteralPath $env:GITHUB_ENV -Value 'AION_JOB_OBJECT_CONTAINMENT=PASS' -Encoding utf8
+            }
+          }
+
+      - name: Run actual Windows service and security capability smoke
+        id: windows-service-smoke
+        if: ${{ steps.containment-tests.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $assembly = Join-Path $env:GITHUB_WORKSPACE 'versions/0.1.1-dev/source/native/windows-containment-helper/tests/bin/Release/net8.0/win-x64/ContainmentNativeTests.dll'
+          if (-not (Test-Path -LiteralPath $assembly -PathType Leaf)) { throw 'AION_QUALIFICATION_TEST_ASSEMBLY_MISSING' }
+          ./scripts/qualification/run-windows-service-smoke.ps1 -TestAssemblyPath $assembly -OutputPath (Join-Path $env:RUNNER_TEMP 'aion-v02-windows-service-smoke.json')
+
+      - name: Run shared Native-to-Storage lifecycle integration
+        id: shared-migration
+        if: ${{ steps.native-build.outcome == 'success' && steps.migration-bridge.outcome == 'success' && steps.dotnet.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          $project = 'native/windows-containment-helper/tests/ContainmentNativeTests.csproj'
+          dotnet build $project -c Release --disable-build-servers -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'AION_SHARED_MIGRATION_TEST_BUILD_FAILED' }
+          if ($env:AION_STORAGE_MIGRATION_WORKER_SHA256 -notmatch '^[a-f0-9]{64}$') { throw 'AION_STORAGE_MIGRATION_WORKER_IDENTITY_MISSING' }
+          dotnet run --project $project -c Release --no-build --no-restore -- aion-v3-service-admission-tests
+          if ($LASTEXITCODE -ne 0) { throw 'AION_SHARED_NATIVE_STORAGE_LIFECYCLE_FAILED' }
+
+      - name: Verify Node built-in native SQLite on Windows
+        id: native-sqlite
+        if: ${{ steps.node.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          node scripts/qualification/verify-native-sqlite-runner.mjs | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'aion-v02-native-sqlite.json')
+          if ($LASTEXITCODE -ne 0) { throw 'AION_NATIVE_SQLITE_SMOKE_FAILED' }
+
+      - name: Build Windows package and unsigned V3 evidence
+        id: package
+        if: ${{ steps.electron.outcome == 'success' && steps.native-build.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          pnpm package:windows
+          if ($LASTEXITCODE -ne 0) { throw 'AION_WINDOWS_PACKAGE_BUILD_FAILED' }
+          node scripts/update-trust/build-aion-v3-ci-payload.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'AION_UNSIGNED_V3_PAYLOAD_FAILED' }
+          node apps/desktop/scripts/verify-release-evidence.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'AION_RELEASE_EVIDENCE_FAILED' }
+          node scripts/update-trust/verify-aion-v3-ci-artifact-bundle.mjs --verify-bundle
+          if ($LASTEXITCODE -ne 0) { throw 'AION_UNSIGNED_V3_BUNDLE_INCOMPLETE' }
+
+      - name: Run packaging regressions after package-generated runtime outputs exist
+        id: packaging-tests
+        if: ${{ steps.package.outcome == 'success' }}
+        continue-on-error: true
+        run: pnpm test:packaging
+
+      - name: Record artifact inventory and final source status
+        id: inventory
+        if: always()
+        continue-on-error: true
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          $workspace = (Resolve-Path -LiteralPath $env:GITHUB_WORKSPACE).Path
+          $artifactRoot = Join-Path $workspace 'versions/0.1.1-dev/source/apps/desktop/dist/installers'
+          $patterns = @(
+            'AION-MCP-Gateway-Setup-*.exe',
+            'AION-MCP-Gateway-Portable-*.exe',
+            'AION-MCP-Gateway-Update-*-win32-x64.zip',
+            'AION-RELEASE-V3.payload.ci-unsigned.json',
+            'AION-RELEASE-V3.payload.ci-unsigned.meta.json',
+            'PROVENANCE.json',
+            'SHA256SUMS.txt'
+          )
+          $items = [System.Collections.Generic.List[object]]::new()
+          if (Test-Path -LiteralPath $artifactRoot -PathType Container) {
+            foreach ($pattern in $patterns) {
+              foreach ($file in @(Get-ChildItem -LiteralPath $artifactRoot -File -Filter $pattern -ErrorAction SilentlyContinue)) {
+                $relative = $file.FullName.Substring($workspace.Length).TrimStart('\').Replace('\', '/')
+                $items.Add([ordered]@{
+                  path = $relative
+                  sizeBytes = [long]$file.Length
+                  sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                })
+              }
+            }
+          }
+          $gitStatus = @(git status --porcelain=v1 --untracked-files=all)
+          $statusRecord = [ordered]@{
+            schemaVersion = 1
+            sourceCommit = $env:SOURCE_COMMIT
+            repository = 'kobv99/AION-MCP-Gateway'
+            runnerImage = 'windows-2025'
+            artifactInventory = @($items)
+            sourceTreeStatusCountAfterBuild = $gitStatus.Count
+            sourceTreeStatus = @($gitStatus | ForEach-Object { $_.Substring(3) })
+            stageOutcomes = [ordered]@{
+              capability = '${{ steps.capability.outcome }}'
+              nodeSetup = '${{ steps.node.outcome }}'
+              dotnetSetup = '${{ steps.dotnet.outcome }}'
+              pnpmSetup = '${{ steps.pnpm.outcome }}'
+              dependencyInstall = '${{ steps.dependencies.outcome }}'
+              electronRuntimeInstall = '${{ steps.electron.outcome }}'
+              workspaceLint = '${{ steps.lint.outcome }}'
+              workspaceTypecheck = '${{ steps.typecheck.outcome }}'
+              nativeBuild = '${{ steps.native-build.outcome }}'
+              committedWorkerPin = '${{ steps.worker-pin.outcome }}'
+              workerPinVerification = '${{ steps.worker-identity.outcome }}'
+              cosignInstall = '${{ steps.cosign-install.outcome }}'
+              cosignToolchain = '${{ steps.cosign-toolchain.outcome }}'
+              migrationBridgeBuild = '${{ steps.migration-bridge.outcome }}'
+              storageTests = '${{ steps.storage-tests.outcome }}'
+              transactionalReleaseTests = '${{ steps.release-tests.outcome }}'
+              releaseTrustTests = '${{ steps.trust-tests.outcome }}'
+              packagingTests = '${{ steps.packaging-tests.outcome }}'
+              nativeWorkerTests = '${{ steps.native-worker-tests.outcome }}'
+              sharedNativeStorageLifecycle = '${{ steps.shared-migration.outcome }}'
+              containmentTests = '${{ steps.containment-tests.outcome }}'
+              windowsServiceCapabilitySmoke = '${{ steps.windows-service-smoke.outcome }}'
+              nativeSqliteCapabilitySmoke = '${{ steps.native-sqlite.outcome }}'
+              packageAndUnsignedEvidence = '${{ steps.package.outcome }}'
+              artifactInventory = '${{ steps.inventory.outcome }}'
+            }
+            evidenceAvailability = [ordered]@{
+              runnerCapabilities = 'COLLECTED_IF_CAPABILITY_STEP_SUCCEEDED'
+              cosignToolchain = 'COLLECTED_IF_COSIGN_STEPS_SUCCEEDED'
+              nativeWorkerBinaryAndCommittedPin = 'VERIFIED_IF_WORKER_IDENTITY_STEP_SUCCEEDED'
+              sharedNativeStorageLifecycle = 'COMPONENT_EVIDENCE_IF_SHARED_MIGRATION_STEP_SUCCEEDED'
+              artifactInventoryAndStageOutcomes = 'COLLECTED'
+              windowsServiceSmoke = 'GENERIC_TEST_SERVICE_ONLY_IF_SMOKE_SUCCEEDED'
+              nativeSqliteSmoke = 'GENERIC_NODE_SQLITE_ONLY_IF_SMOKE_SUCCEEDED'
+              serviceLogs = 'GENERIC_TEST_SERVICE_ONLY_NO_AION_SERVICE_LOGS'
+              nativeJournalEvidence = 'BLOCKED_NOT_PRODUCED_NO_END_TO_END_AION_SERVICE_TRANSACTION'
+              restrictedProcessIdentityEvidence = 'GENERIC_LOCAL_SERVICE_TOKEN_PROBE_ONLY'
+              filesystemPermissionEvidence = 'GENERIC_FILESYSTEM_ACL_PROBE_ONLY'
+              hardCrashRecoveryTrace = 'GENERIC_TEST_SERVICE_PROCESS_TERMINATION_ONLY'
+              failedStepDiagnostics = 'AVAILABLE_IN_GITHUB_JOB_LOGS'
+            }
+            operationalGates = [ordered]@{
+              scmServiceLifecycle = 'BLOCKED'
+              authenticatedAionNamedPipe = 'BLOCKED'
+              restrictedMigrationExecutor = 'BLOCKED'
+              transactionOwnedWriteFence = 'BLOCKED'
+              migratedGenerationInstallationHandoff = 'BLOCKED'
+              trialWriteProtection = 'BLOCKED'
+              independentHealthWitness = 'BLOCKED'
+              successfulCommit = 'BLOCKED'
+              verifiedRollback = 'BLOCKED'
+              windows11DesktopCompatibility = 'UNSUPPORTED_BY_THIS_RUNNER'
+            }
+            releaseClassification = 'NON-QUALIFIED'
+            productionExecutionAllowed = $false
+          }
+          $destination = Join-Path $env:RUNNER_TEMP 'aion-v02-windows-operational-status.json'
+          $statusRecord | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $destination -Encoding utf8
+          Write-Output ('AION_OPERATIONAL_EVIDENCE_FILES=' + $items.Count)
+          Write-Output ('AION_OPERATIONAL_STATUS=NON-QUALIFIED')
+
+      - name: Upload sanitized Windows operational evidence
+        id: upload-evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aion-v02-windows-operational-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}\aion-v02-windows-capabilities.json
+            ${{ runner.temp }}\aion-v02-windows-operational-status.json
+            ${{ runner.temp }}\aion-v02-windows-service-smoke.json
+            ${{ runner.temp }}\aion-v02-native-sqlite.json
+            ${{ runner.temp }}\aion-v02-cosign-toolchain.json
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
+
+      - name: Enforce qualification status
+        if: always()
+        run: |
+          throw 'AION_WINDOWS_OPERATIONAL_QUALIFICATION_BLOCKED: production executor, write fence, trial protection, and independent health witness are not complete'

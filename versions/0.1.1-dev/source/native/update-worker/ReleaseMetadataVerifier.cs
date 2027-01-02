@@ -208,11 +208,13 @@ internal static class ReleaseMetadataVerifier
         var platform = release.Text("platform");
         var architecture = release.Text("architecture");
         var distribution = release.Text("distribution");
-        CheckIdentity(release.Artifact, ExpectedArtifactName(platform, architecture, distribution, release.Text("version")), release.Provenance, policy);
+        CheckIdentity(release.Artifact, ExpectedArtifactName(platform, architecture, distribution, release.Text("version")), release.Provenance, policy,
+            allowHistoricalWindowsAlias: IsLegacyV1WindowsArtifactContract(release.Payload));
         var previous = payload.GetProperty("previous");
         var previousArtifact = SignedRelease.Identity(previous.GetProperty("artifact"));
         var previousProvenance = SignedRelease.Identity(previous.GetProperty("provenance"));
-        CheckIdentity(previousArtifact, ExpectedArtifactName(platform, architecture, distribution, ReleaseValues.Text(previous, "version")), previousProvenance, policy);
+        CheckIdentity(previousArtifact, ExpectedArtifactName(platform, architecture, distribution, ReleaseValues.Text(previous, "version")),
+            previousProvenance, policy, allowHistoricalWindowsAlias: true);
         var recovery = payload.GetProperty("recoveryAuthorization");
         if (ReleaseValues.Text(recovery, "candidateArtifactSha256") != release.Artifact.Sha256
             || ReleaseValues.Number(recovery, "candidateReleaseSequence") != release.Number("releaseSequence")
@@ -228,11 +230,32 @@ internal static class ReleaseMetadataVerifier
         if (platform == "darwin" && architecture is "x64" or "arm64" && distribution == "macos-zip") return $"lnwjud-{version}-{architecture}.zip";
         throw new Refusal("RELEASE_TARGET_UNSUPPORTED");
     }
-    internal static void CheckIdentity(ReleaseArtifact artifact, string expectedName, ReleaseArtifact provenance, ReleaseTrustPolicy policy)
+    internal static bool IsLegacyV1WindowsArtifactContract(JsonElement release)
     {
-        if (artifact.Name != expectedName || provenance.Name != "PROVENANCE.json"
+        var source = release.GetProperty("source");
+        return ReleaseValues.Text(release, "product") == "lnwjud"
+            && ReleaseValues.Text(source, "repository") == "https://github.com/engasnm111/lnwjud"
+            && ReleaseValues.Text(release, "platform") == "win32"
+            && ReleaseValues.Text(release, "architecture") == "x64"
+            && ReleaseValues.Text(release, "distribution") == "windows-nsis";
+    }
+
+    internal static void CheckIdentity(ReleaseArtifact artifact, string expectedName, ReleaseArtifact provenance,
+        ReleaseTrustPolicy policy, bool allowHistoricalWindowsAlias = false)
+    {
+        if (!IsAcceptedArtifactName(artifact.Name, expectedName, allowHistoricalWindowsAlias) || provenance.Name != "PROVENANCE.json"
             || artifact.SizeBytes > policy.MaximumPackage || provenance.SizeBytes > policy.MaximumProvenance) throw new Refusal("RELEASE_ARTIFACT_IDENTITY_INVALID");
     }
+    private static bool IsAcceptedArtifactName(string actualName, string expectedName, bool allowHistoricalWindowsAlias)
+    {
+        if (StringComparer.Ordinal.Equals(actualName, expectedName)) return true;
+        if (!allowHistoricalWindowsAlias) return false;
+        const string currentWindowsPrefix = "AION-MCP-Gateway-Setup-";
+        return expectedName.StartsWith(currentWindowsPrefix, StringComparison.Ordinal)
+            && expectedName.EndsWith(".exe", StringComparison.Ordinal)
+            && StringComparer.Ordinal.Equals(actualName, "lnwjud-Setup-" + expectedName[currentWindowsPrefix.Length..]);
+    }
+
     private static void CheckUpgrade(SignedRelease current, RetainedInstallationBaseline baseline)
     {
         var versionOrder = StableVersion.Parse(current.Text("version")).CompareTo(StableVersion.Parse(baseline.Version));

@@ -95,6 +95,27 @@ internal sealed class UpdateTransactionStore : IDisposable
         return PublishSelection(next, current.Digest);
     }
 
+    internal SlotSelection CompleteAbortSelection(UpdateTransactionJournal transaction, SlotSelection next,
+        string expectedSelectionDigest, ProcessOwner owner)
+    {
+        var stored = ReadTransaction() ?? throw new Refusal("UPDATE_TRANSACTION_MISSING");
+        if (stored.Digest != transaction.Digest || stored.Phase != UpdateTransactionPhase.Aborted
+            || transaction.Phase != UpdateTransactionPhase.Aborted)
+            throw new Refusal("UPDATE_PHASE_TRANSITION_INVALID");
+        var current = ReadSelection() ?? throw new Refusal("UPDATE_SLOT_SELECTION_MISSING");
+        if (current.Digest != expectedSelectionDigest) throw new Refusal("UPDATE_SLOT_SELECTION_CONFLICT");
+        if (current.Generation == transaction.Generation && current.TransactionId == transaction.TransactionId
+            && current.Slot == transaction.PreviousSlot && current.SlotDigest == transaction.PreviousSlotDigest
+            && current.DataGeneration == transaction.PreviousDataGeneration) return current;
+        if (current.Digest != transaction.PreviousSelectionDigest || next.InstallationId != installationId
+            || next.Generation != transaction.Generation || next.TransactionId != transaction.TransactionId
+            || next.Slot != transaction.PreviousSlot || next.SlotDigest != transaction.PreviousSlotDigest
+            || next.DataGeneration != transaction.PreviousDataGeneration || next.PreviousDigest != current.Digest
+            || next.Owner != owner)
+            throw new Refusal("UPDATE_SLOT_SELECTION_CONFLICT");
+        return PublishSelection(next, current.Digest);
+    }
+
     internal UpdateTransactionSnapshot RecoverPublications()
     {
         RecoverTransactionPublication();
@@ -189,7 +210,7 @@ internal sealed class UpdateTransactionStore : IDisposable
         var candidate = IsCandidateSelection(transaction, selection);
         var valid = transaction.Phase switch
         {
-            UpdateTransactionPhase.CandidateReady or UpdateTransactionPhase.QuiesceIntent or UpdateTransactionPhase.Quiesced
+            UpdateTransactionPhase.CandidateReady or UpdateTransactionPhase.Aborted or UpdateTransactionPhase.QuiesceIntent or UpdateTransactionPhase.Quiesced
                 or UpdateTransactionPhase.TunnelStopIntent or UpdateTransactionPhase.TunnelStopped => previous,
             UpdateTransactionPhase.CandidateSelectionIntent or UpdateTransactionPhase.RollbackIntent
                 or UpdateTransactionPhase.PreviousSelectionIntent => previous || candidate,
@@ -220,6 +241,13 @@ internal sealed class UpdateTransactionStore : IDisposable
         if (selection is null) throw new Refusal("UPDATE_SLOT_SELECTION_MISSING");
         if (next.TransactionId == current.TransactionId)
         {
+            if (current.Phase == UpdateTransactionPhase.TunnelStopped && next.Phase == UpdateTransactionPhase.TunnelStopped
+                && current.V3MigrationRequired && next.V3MigrationExecution is not null)
+            {
+                var migration = current.WithV3Migration(next.V3MigrationExecution, currentDigest, next.Owner);
+                if (migration != next) throw new Refusal("UPDATE_TRANSACTION_SUCCESSOR_INVALID");
+                return;
+            }
             var expected = next.Phase is UpdateTransactionPhase.HealthVerified or UpdateTransactionPhase.Committed or UpdateTransactionPhase.RollbackVerified
                 ? current.AdvanceWithNativeHealth(next.Phase, currentDigest, next.Owner,
                     next.NativeHealth ?? throw new Refusal("UPDATE_HEALTH_UNVERIFIED"))
@@ -237,6 +265,7 @@ internal sealed class UpdateTransactionStore : IDisposable
     private void PublishTransaction(UpdateTransactionJournal transaction, string expectedDigest)
     {
         var bytes = transaction.Encode();
+        boundary?.Invoke("transaction-before-stage");
         io.Stage("transaction.pending.json", bytes);
         boundary?.Invoke("transaction-stage-flushed");
         io.PublishStage("transaction.pending.json", "transaction.json", expectedDigest);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import path from 'node:path';
-import { AionUpdateServiceAdapter } from './windows-update-service-adapter.ts';
+import { AION_UPDATE_PREPARE_TIMEOUT_MS, AionUpdateServiceAdapter } from './windows-update-service-adapter.ts';
 
 const digest = 'a'.repeat(64);
 const otherDigest = 'b'.repeat(64);
@@ -225,6 +225,67 @@ test('reports a bounded timeout as unavailable', async () => {
   assert.deepEqual(await adapter.capabilities(), { kind: 'unavailable', reason: 'AION_UPDATE_SERVICE_TIMEOUT' });
 });
 
+test('allows Service Prepare to finish within its existing long-running RPC deadline', async () => {
+  assert.equal(AION_UPDATE_PREPARE_TIMEOUT_MS, 190_000);
+  const gate = deferred();
+  const service = transport((request) => request.command === 'update_capabilities'
+    ? Promise.resolve(availableCapabilities()) : gate.promise);
+  const adapter = new AionUpdateServiceAdapter(service, 100, 500);
+  const preparing = adapter.prepare(prepareInput());
+  await new Promise((resolve) => setTimeout(resolve, 125));
+  gate.resolve(preparedReply());
+  assert.equal((await preparing).kind, 'prepared');
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+});
+
+test('does not resend Prepare when the service outcome is uncertain', async () => {
+  const service = transport((request) => request.command === 'update_capabilities'
+    ? Promise.resolve(availableCapabilities())
+    : request.command === 'update_status' ? Promise.reject(new Error('UPDATE_REQUEST_IDENTITY_UNKNOWN')) : new Promise(() => undefined));
+  const adapter = new AionUpdateServiceAdapter(service, 100, 100);
+
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN/);
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN/);
+  assert.deepEqual(service.calls.find((request) => request.command === 'update_status')?.update,
+    { requestId: 'aion-test-request-01' });
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+});
+
+test('reconciles a timed-out Prepare by request identity without repeating Prepare', async () => {
+  const service = transport((request) => {
+    if (request.command === 'update_capabilities') return Promise.resolve(availableCapabilities());
+    if (request.command === 'update_prepare') return new Promise(() => undefined);
+    if (request.command === 'update_status') return Promise.resolve({
+      kind: 'status', transactionId, requestId: 'aion-test-request-01', version: '0.1.2-beta.1', phase: 'INSTALLING',
+      generation: '4', revision: '9', safeToStart: false, reason: null,
+    });
+    throw new Error(`Unexpected command ${request.command}`);
+  });
+  const adapter = new AionUpdateServiceAdapter(service, 100, 100);
+
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_PREPARE_STATE_ADVANCED/);
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+  assert.equal(service.calls.filter((request) => request.command === 'update_status').length, 1);
+  assert.deepEqual(service.calls.find((request) => request.command === 'update_status')?.update,
+    { requestId: 'aion-test-request-01' });
+  assert.equal((await adapter.reconcileRequest('aion-test-request-01')).transactionId, transactionId);
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+});
+
+test('treats native transport loss during Prepare as uncertain and reconciles by request identity', async () => {
+  const service = transport((request) => {
+    if (request.command === 'update_capabilities') return Promise.resolve(availableCapabilities());
+    if (request.command === 'update_prepare') return Promise.reject(new Error('NATIVE_SERVICE_RPC_FAILED'));
+    if (request.command === 'update_status') return Promise.reject(new Error('UPDATE_REQUEST_IDENTITY_UNKNOWN'));
+    throw new Error(`Unexpected command ${request.command}`);
+  });
+  const adapter = new AionUpdateServiceAdapter(service, 100);
+
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN/);
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+  assert.equal(service.calls.filter((request) => request.command === 'update_status').length, 1);
+});
+
 test('converts synchronous transport failure into unavailable authority', async () => {
   const adapter = new AionUpdateServiceAdapter({ requestUpdate() { throw new Error('transport stopped'); } }, 100);
   assert.deepEqual(await adapter.capabilities(), {
@@ -275,7 +336,9 @@ test('rejects a service preparation response bound to a different request identi
     ? Promise.resolve(availableCapabilities()) : Promise.resolve(preparedReply({ requestId: 'other-request' })));
   const adapter = new AionUpdateServiceAdapter(service, 100);
 
-  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_SERVICE_RESPONSE_INVALID/);
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN/);
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+  assert.equal(service.calls.filter((request) => request.command === 'update_status').length, 1);
 });
 
 test('rejects reuse of one request identity with different parameters', async () => {
@@ -350,7 +413,7 @@ test('reconciles an uncertain execute through the existing status command', asyn
     if (request.command === 'update_prepare') return Promise.resolve(preparedReply());
     if (request.command === 'update_execute') return new Promise(() => undefined);
     if (request.command === 'update_status') return Promise.resolve({
-      kind: 'status', transactionId, version: '0.1.2-beta.1', phase: 'HEALTH_CHECKING',
+      kind: 'status', transactionId, requestId: 'aion-test-request-01', version: '0.1.2-beta.1', phase: 'HEALTH_CHECKING',
       generation: '4', revision: '9', safeToStart: false, reason: null,
     });
     throw new Error(`Unexpected command ${request.command}`);
@@ -361,7 +424,7 @@ test('reconciles an uncertain execute through the existing status command', asyn
   assert.deepEqual(await adapter.execute(transactionId, challenge), {
     kind: 'reconciled',
     status: {
-      kind: 'status', transactionId, version: '0.1.2-beta.1', phase: 'HEALTH_CHECKING',
+      kind: 'status', transactionId, requestId: 'aion-test-request-01', version: '0.1.2-beta.1', phase: 'HEALTH_CHECKING',
       generation: '4', revision: '9', safeToStart: false, reason: null,
     },
   });
@@ -376,7 +439,7 @@ test('rejects a stale status reply whose transaction identity differs from the t
     if (request.command === 'update_prepare') return Promise.resolve(preparedReply());
     if (request.command === 'update_execute') return new Promise(() => undefined);
     if (request.command === 'update_status') return Promise.resolve({
-      kind: 'status', transactionId: '22222222-2222-4222-8222-222222222222', version: '0.1.2-beta.1',
+      kind: 'status', transactionId: '22222222-2222-4222-8222-222222222222', requestId: 'aion-test-request-01', version: '0.1.2-beta.1',
       phase: 'HEALTH_CHECKING', generation: '4', revision: '9', safeToStart: false, reason: null,
     });
     throw new Error(`Unexpected command ${request.command}`);
@@ -403,7 +466,7 @@ test('reconciles uncertain Execute after reconnect through Status without repeat
       return new Promise(() => undefined);
     }
     if (request.command === 'update_status') return Promise.resolve({
-      kind: 'status', transactionId, version: '0.1.2-beta.1', phase: 'INSTALLING',
+      kind: 'status', transactionId, requestId: 'aion-test-request-01', version: '0.1.2-beta.1', phase: 'INSTALLING',
       generation: '4', revision: '10', safeToStart: false, reason: null,
     });
     throw new Error(`Unexpected command ${request.command}`);
@@ -418,10 +481,29 @@ test('reconciles uncertain Execute after reconnect through Status without repeat
   assert.equal(result.status.phase, 'INSTALLING');
   assert.equal(service.calls.filter((request) => request.command === 'update_execute').length, 1);
   assert.equal(service.calls.filter((request) => request.command === 'update_status').length, 1);
+  assert.deepEqual(service.calls.find((request) => request.command === 'update_execute')?.update,
+    { transactionId, requestId: 'aion-test-request-01', challenge });
+  assert.deepEqual(service.calls.find((request) => request.command === 'update_status')?.update,
+    { transactionId, requestId: 'aion-test-request-01' });
   assert.deepEqual(service.calls.map((request) => request.command), [
     'update_capabilities', 'update_prepare', 'update_execute', 'update_capabilities',
     'update_capabilities', 'update_status',
   ]);
+});
+
+test('rejects request-identity mismatch during Status reconciliation', async () => {
+  const service = transport((request) => {
+    if (request.command === 'update_capabilities') return Promise.resolve(availableCapabilities());
+    if (request.command === 'update_prepare') return Promise.resolve(preparedReply());
+    if (request.command === 'update_status') return Promise.resolve({
+      kind: 'status', transactionId, requestId: 'different-request', version: '0.1.2-beta.1', phase: 'INSTALLING',
+      generation: '4', revision: '9', safeToStart: false, reason: null,
+    });
+    throw new Error(`Unexpected command ${request.command}`);
+  });
+  const adapter = new AionUpdateServiceAdapter(service, 100);
+  await adapter.prepare(prepareInput());
+  await assert.rejects(adapter.status(transactionId), /AION_UPDATE_SERVICE_RESPONSE_INVALID/);
 });
 
 test('validates malformed prepared transaction response before returning it', async () => {
@@ -430,7 +512,9 @@ test('validates malformed prepared transaction response before returning it', as
     : Promise.resolve(preparedReply({ artifactSha256: 'bad' })));
   const adapter = new AionUpdateServiceAdapter(service, 100);
 
-  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_SERVICE_RESPONSE_INVALID/);
+  await assert.rejects(adapter.prepare(prepareInput()), /AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN/);
+  assert.equal(service.calls.filter((request) => request.command === 'update_prepare').length, 1);
+  assert.equal(service.calls.filter((request) => request.command === 'update_status').length, 1);
 });
 
 test('deduplicates health acceptance by transaction and payload', async () => {

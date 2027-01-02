@@ -7,32 +7,51 @@ internal sealed record NativeInstalledUpdate(string InstallationId, string Owner
     string Layout, string? Envelope, string? IdentityDigest, string? AcceptanceDigest, string? Version,
     ulong Sequence, ulong AcceptedAt, ReleaseAuthorizationPurpose Purpose, Dictionary<string, string> DataPaths)
 {
+    internal int AuthorizationProtocol { get; init; } = AionReleaseAuthorizationV3.Protocol - 1;
+    internal string? ReleaseId { get; init; }
+    internal int DataSchema { get; init; } = 1;
     internal string[] FailedCandidates { get; init; } = [];
     internal bool Accepted => Envelope is not null && IdentityDigest is not null && AcceptanceDigest is not null && Version is not null;
     internal WindowsBaselineLayout ReadLayout() => WindowsBaselineLayout.Parse(Convert.FromBase64String(Layout),
         ReleaseTrustPolicy.Hash(Convert.FromBase64String(Layout)));
     internal RetainedAuthorizationV2 Retained() => Accepted
+        && AuthorizationProtocol == 2
         ? new(Convert.FromBase64String(Envelope!), Purpose, ReleaseTrustPolicy.Hash(Convert.FromBase64String(Envelope!)),
             IdentityDigest!, AcceptanceDigest!, AcceptedAt) : throw new Refusal("RELEASE_TRUSTED_BASELINE_UNAVAILABLE");
     internal string DataPath(DataGeneration generation) => DataPaths.TryGetValue(generation.Id, out var path)
         ? path : throw new Refusal("UPDATE_DATA_GENERATION_MISSING");
 
-    internal JsonObject Encode() => new()
+    internal JsonObject Encode()
     {
-        ["schema"] = 1, ["installationId"] = InstallationId, ["ownerSid"] = OwnerSid, ["profileRoot"] = ProfileRoot,
-        ["layout"] = Layout, ["envelope"] = Envelope, ["identityDigest"] = IdentityDigest,
-        ["acceptanceDigest"] = AcceptanceDigest, ["version"] = Version, ["sequence"] = Wire.Decimal(Sequence),
-        ["acceptedAt"] = Wire.Decimal(AcceptedAt), ["purpose"] = Purpose == ReleaseAuthorizationPurpose.Baseline ? "baseline" : "update",
-        ["dataPaths"] = new JsonObject(DataPaths.Select(entry => KeyValuePair.Create<string, JsonNode?>(entry.Key, JsonValue.Create(entry.Value)))),
-        ["failedCandidates"] = new JsonArray(FailedCandidates.Select(value => (JsonNode)JsonValue.Create(value)!).ToArray()),
-    };
+        var versioned = AuthorizationProtocol == AionReleaseAuthorizationV3.Protocol || ReleaseId is not null || DataSchema != 1;
+        var value = new JsonObject
+        {
+            ["schema"] = versioned ? 2 : 1,
+            ["installationId"] = InstallationId, ["ownerSid"] = OwnerSid, ["profileRoot"] = ProfileRoot,
+            ["layout"] = Layout, ["envelope"] = Envelope, ["identityDigest"] = IdentityDigest,
+            ["acceptanceDigest"] = AcceptanceDigest, ["version"] = Version, ["sequence"] = Wire.Decimal(Sequence),
+            ["acceptedAt"] = Wire.Decimal(AcceptedAt), ["purpose"] = Purpose == ReleaseAuthorizationPurpose.Baseline ? "baseline" : "update",
+            ["dataPaths"] = new JsonObject(DataPaths.Select(entry => KeyValuePair.Create<string, JsonNode?>(entry.Key, JsonValue.Create(entry.Value)))),
+            ["failedCandidates"] = new JsonArray(FailedCandidates.Select(item => (JsonNode)JsonValue.Create(item)!).ToArray()),
+        };
+        if (versioned)
+        {
+            value["authorizationProtocol"] = AuthorizationProtocol;
+            value["releaseId"] = ReleaseId;
+            value["dataSchema"] = DataSchema;
+        }
+        return value;
+    }
 
     internal static NativeInstalledUpdate Decode(byte[] bytes)
     {
         var value = Wire.Object(bytes);
-        Wire.Fields(value, "schema", "installationId", "ownerSid", "profileRoot", "layout", "envelope", "identityDigest",
-            "acceptanceDigest", "version", "sequence", "acceptedAt", "purpose", "dataPaths", "failedCandidates");
-        if (Wire.Integer(value, "schema") != 1 || value["dataPaths"] is not JsonObject paths || paths.Count is < 1 or > 4)
+        var schema = Wire.Integer(value, "schema");
+        var fields = new[] { "schema", "installationId", "ownerSid", "profileRoot", "layout", "envelope", "identityDigest",
+            "acceptanceDigest", "version", "sequence", "acceptedAt", "purpose", "dataPaths", "failedCandidates" };
+        if (schema == 2) fields = [.. fields, "authorizationProtocol", "releaseId", "dataSchema"];
+        Wire.Fields(value, fields);
+        if (schema is not (1 or 2) || value["dataPaths"] is not JsonObject paths || paths.Count is < 1 or > 4)
             throw new Refusal("UPDATE_INSTALLATION_INVALID");
         string? Optional(string name) => value[name] is null ? null : Wire.Text(value, name);
         var result = new NativeInstalledUpdate(Wire.Text(value, "installationId"), Wire.Text(value, "ownerSid"),
@@ -41,17 +60,27 @@ internal sealed record NativeInstalledUpdate(string InstallationId, string Owner
             Wire.Decimal(Wire.Text(value, "acceptedAt")), Wire.Text(value, "purpose") switch
             { "baseline" => ReleaseAuthorizationPurpose.Baseline, "update" => ReleaseAuthorizationPurpose.Update, _ => throw new Refusal("UPDATE_INSTALLATION_INVALID") },
             paths.ToDictionary(entry => entry.Key, entry => entry.Value?.GetValue<string>() ?? throw new Refusal("UPDATE_INSTALLATION_INVALID"), StringComparer.Ordinal))
-        { FailedCandidates = value["failedCandidates"] is JsonArray failed && failed.Count <= 128
+        {
+            AuthorizationProtocol = schema == 1 ? 2 : Wire.Integer(value, "authorizationProtocol"),
+            ReleaseId = schema == 1 ? null : Optional("releaseId"),
+            DataSchema = schema == 1 ? 1 : Wire.Integer(value, "dataSchema"),
+            FailedCandidates = value["failedCandidates"] is JsonArray failed && failed.Count <= 128
             ? failed.Select(entry => entry?.GetValue<string>() ?? throw new Refusal("UPDATE_INSTALLATION_INVALID")).ToArray()
             : throw new Refusal("UPDATE_INSTALLATION_INVALID") };
         if (!Wire.Digest(result.InstallationId) || !result.OwnerSid.StartsWith("S-1-", StringComparison.Ordinal)
             || !Path.IsPathFullyQualified(result.ProfileRoot)
             || result.FailedCandidates.Any(digest => !Wire.Digest(digest)) || result.FailedCandidates.Distinct(StringComparer.Ordinal).Count() != result.FailedCandidates.Length
             || paths.Any(entry => !Guid.TryParseExact(entry.Key, "D", out _) || !Path.IsPathFullyQualified(entry.Value?.GetValue<string>() ?? ""))
-            || (result.Envelope is not null && (!result.Accepted || !Wire.Digest(result.IdentityDigest!) || !Wire.Digest(result.AcceptanceDigest!) || result.AcceptedAt == 0)))
+            || result.AuthorizationProtocol is not (2 or AionReleaseAuthorizationV3.Protocol)
+            || (schema == 1 && (result.AuthorizationProtocol != 2 || result.ReleaseId is not null || result.DataSchema != 1))
+            || (schema == 2 && (result.AuthorizationProtocol != AionReleaseAuthorizationV3.Protocol
+                || result.ReleaseId is null || !Wire.Identifier(result.ReleaseId) || result.DataSchema < 1))
+            || (result.Envelope is not null && (!result.Accepted || !Wire.Digest(result.IdentityDigest!) || !Wire.Digest(result.AcceptanceDigest!) || result.AcceptedAt == 0))
+            || (result.AuthorizationProtocol == AionReleaseAuthorizationV3.Protocol && result.Accepted && result.ReleaseId is null))
             throw new Refusal("UPDATE_INSTALLATION_INVALID");
         _ = result.ReadLayout();
-        if (result.Version is not null) _ = StableVersion.Parse(result.Version);
+        if (result.Version is not null)
+            _ = AionClientMigrationContract.ParseInstalledStateVersion(result.Version, result.AuthorizationProtocol);
         if (!bytes.AsSpan().SequenceEqual(Wire.Encode(result.Encode()))) throw new Refusal("UPDATE_INSTALLATION_NONCANONICAL");
         return result;
     }

@@ -5,6 +5,8 @@ import type { WindowsUpdateServiceRequest } from './windows-update-service-contr
 export const AION_UPDATE_WORKER_PROTOCOL = 1;
 export const AION_UPDATE_SERVICE_PROTOCOL = 3;
 export const AION_UPDATE_AUTHORIZATION_PROTOCOL = 3;
+// Leave headroom over the native authority's 180-second helper-process deadline.
+export const AION_UPDATE_PREPARE_TIMEOUT_MS = 190_000;
 
 export interface AionUpdateServiceTransport {
   requestUpdate(request: WindowsUpdateServiceRequest): Promise<unknown>;
@@ -57,6 +59,7 @@ export interface AionPreparedTransaction {
 export interface AionUpdateTransactionStatus {
   readonly kind: 'status';
   readonly transactionId: string;
+  readonly requestId?: string;
   readonly version: string;
   readonly phase: string;
   readonly generation: string;
@@ -102,6 +105,12 @@ function reason(value: unknown): value is string {
 
 function serviceError(code: string): Error {
   return new Error(code);
+}
+
+function definitivePrepareRefusal(error: unknown): boolean {
+  if (!(error instanceof Error) || error.message === 'AION_UPDATE_SERVICE_TIMEOUT'
+    || error.message === 'AION_UPDATE_SERVICE_RESPONSE_INVALID') return false;
+  return /^(?:AION_UPDATE_|AION_RELEASE_|UPDATE_|SERVICE_UPDATE_)[A-Z0-9_]+$/.test(error.message);
 }
 
 function fingerprint(value: unknown): string {
@@ -231,15 +240,26 @@ function parsePrepared(value: unknown, requestId: string): AionPreparedTransacti
   return value as unknown as AionPreparedTransaction;
 }
 
-function parseStatus(value: unknown, transactionId: string): AionUpdateTransactionStatus {
-  if (!record(value) || !exactKeys(value, ['kind', 'transactionId', 'version', 'phase', 'generation', 'revision', 'safeToStart', 'reason'])
-    || value.kind !== 'status' || value.transactionId !== transactionId || typeof value.version !== 'string' || !VERSION.test(value.version)
+function parseStatus(value: unknown, transactionId: string, requestId?: string): AionUpdateTransactionStatus {
+  const keys = requestId === undefined
+    ? ['kind', 'transactionId', 'version', 'phase', 'generation', 'revision', 'safeToStart', 'reason']
+    : ['kind', 'transactionId', 'requestId', 'version', 'phase', 'generation', 'revision', 'safeToStart', 'reason'];
+  if (!record(value) || !exactKeys(value, keys)
+    || value.kind !== 'status' || value.transactionId !== transactionId
+    || (requestId !== undefined && value.requestId !== requestId) || typeof value.version !== 'string' || !VERSION.test(value.version)
     || typeof value.phase !== 'string' || typeof value.generation !== 'string' || !POSITION.test(value.generation)
     || typeof value.revision !== 'string' || !POSITION.test(value.revision)
     || typeof value.safeToStart !== 'boolean' || !(value.reason === null || reason(value.reason))) {
     throw serviceError('AION_UPDATE_SERVICE_RESPONSE_INVALID');
   }
   return value as unknown as AionUpdateTransactionStatus;
+}
+
+function parseRequestStatus(value: unknown, requestId: string): AionUpdateTransactionStatus {
+  if (!record(value) || typeof value.transactionId !== 'string' || !TRANSACTION_ID.test(value.transactionId)) {
+    throw serviceError('AION_UPDATE_SERVICE_RESPONSE_INVALID');
+  }
+  return parseStatus(value, value.transactionId, requestId);
 }
 
 function parseTransactionResult(value: unknown, kind: 'accepted' | 'aborted' | 'healthy', transactionId: string): void {
@@ -250,6 +270,7 @@ function parseTransactionResult(value: unknown, kind: 'accepted' | 'aborted' | '
 export class AionUpdateServiceAdapter {
   private readonly transport: AionUpdateServiceTransport;
   private readonly requestTimeoutMs: number;
+  private readonly prepareTimeoutMs: number;
   private capabilityRequest: Promise<AionUpdateServiceCapability> | undefined;
   private readonly preparations = new Map<string, RequestRecord<AionPreparedTransaction>>();
   private readonly executions = new Map<string, RequestRecord<AionUpdateExecuteResult>>();
@@ -259,12 +280,15 @@ export class AionUpdateServiceAdapter {
     'challenge' | 'requestId' | 'receiptEnvelopeSha256' | 'releaseIdentitySha256' | 'transactionBindingSha256'
     | 'sourceCommit' | 'workerProtocol' | 'serviceProtocol' | 'migrationContractSha256'>>();
 
-  public constructor(transport: AionUpdateServiceTransport, requestTimeoutMs = 15_000) {
-    if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 180_000) {
+  public constructor(transport: AionUpdateServiceTransport, requestTimeoutMs = 15_000,
+    prepareTimeoutMs = AION_UPDATE_PREPARE_TIMEOUT_MS) {
+    if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 180_000
+      || !Number.isInteger(prepareTimeoutMs) || prepareTimeoutMs < 100 || prepareTimeoutMs > 190_000) {
       throw serviceError('AION_UPDATE_SERVICE_TIMEOUT_INVALID');
     }
     this.transport = transport;
     this.requestTimeoutMs = requestTimeoutMs;
+    this.prepareTimeoutMs = prepareTimeoutMs;
   }
 
   public capabilities(): Promise<AionUpdateServiceCapability> {
@@ -293,7 +317,7 @@ export class AionUpdateServiceAdapter {
     const existing = this.preparations.get(key);
     if (existing !== undefined) {
       if (existing.fingerprint !== identity) throw serviceError('AION_UPDATE_DUPLICATE_REQUEST_CONFLICT');
-      if (existing.state === 'uncertain') throw serviceError('AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN');
+      if (existing.state === 'uncertain') throw existing.error ?? serviceError('AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN');
       if (existing.state === 'failed') throw existing.error ?? serviceError('AION_UPDATE_PREPARE_FAILED');
       return existing.value ?? existing.promise;
     }
@@ -301,7 +325,7 @@ export class AionUpdateServiceAdapter {
     const concurrent = this.preparations.get(key);
     if (concurrent !== undefined) {
       if (concurrent.fingerprint !== identity) throw serviceError('AION_UPDATE_DUPLICATE_REQUEST_CONFLICT');
-      if (concurrent.state === 'uncertain') throw serviceError('AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN');
+      if (concurrent.state === 'uncertain') throw concurrent.error ?? serviceError('AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN');
       if (concurrent.state === 'failed') throw concurrent.error ?? serviceError('AION_UPDATE_PREPARE_FAILED');
       return concurrent.value ?? concurrent.promise;
     }
@@ -322,9 +346,19 @@ export class AionUpdateServiceAdapter {
           });
           return value;
         })
-        .catch((error: unknown) => {
-          entry.state = error instanceof Error && error.message === 'AION_UPDATE_SERVICE_TIMEOUT' ? 'uncertain' : 'failed';
-          entry.error = error instanceof Error ? error : serviceError('AION_UPDATE_PREPARE_FAILED');
+        .catch(async (error: unknown) => {
+          if (!definitivePrepareRefusal(error)) {
+            entry.state = 'uncertain';
+            try {
+              await this.reconcileRequest(input.requestId);
+              entry.error = serviceError('AION_UPDATE_PREPARE_STATE_ADVANCED');
+            } catch {
+              entry.error = serviceError('AION_UPDATE_REQUEST_OUTCOME_UNCERTAIN');
+            }
+          } else {
+            entry.state = 'failed';
+            entry.error = error instanceof Error ? error : serviceError('AION_UPDATE_PREPARE_FAILED');
+          }
           throw entry.error;
         }),
     };
@@ -358,7 +392,7 @@ export class AionUpdateServiceAdapter {
     const entry: RequestRecord<AionUpdateExecuteResult> = {
       fingerprint: identity,
       state: 'pending',
-      promise: this.invoke('update_execute', { transactionId, challenge }).then((value) => {
+      promise: this.invoke('update_execute', { transactionId, requestId: binding.requestId, challenge }).then((value) => {
         parseTransactionResult(value, 'accepted', transactionId);
         const result: AionUpdateExecuteResult = { kind: 'accepted', transactionId };
         entry.state = 'complete'; entry.value = result; return result;
@@ -404,7 +438,7 @@ export class AionUpdateServiceAdapter {
     const entry: RequestRecord<void> = {
       fingerprint: identity,
       state: 'pending',
-      promise: this.invoke('update_abort', { transactionId, challenge }).then((value) => {
+      promise: this.invoke('update_abort', { transactionId, requestId: binding.requestId, challenge }).then((value) => {
         parseTransactionResult(value, 'aborted', transactionId); entry.state = 'complete'; return undefined;
       }).catch((error: unknown) => {
         entry.state = 'uncertain'; entry.error = error instanceof Error ? error : serviceError('AION_UPDATE_ABORT_OUTCOME_UNCERTAIN'); throw entry.error;
@@ -414,10 +448,20 @@ export class AionUpdateServiceAdapter {
     return entry.promise;
   }
 
-  public async status(transactionId: string): Promise<AionUpdateTransactionStatus> {
+  public async status(transactionId: string, requestId?: string): Promise<AionUpdateTransactionStatus> {
     if (!TRANSACTION_ID.test(transactionId)) throw serviceError('AION_UPDATE_REQUEST_INVALID');
+    const boundRequestId = requestId ?? this.transactionBindings.get(transactionId)?.requestId;
+    if (boundRequestId !== undefined && !IDENTIFIER.test(boundRequestId)) throw serviceError('AION_UPDATE_REQUEST_INVALID');
     await this.requireV3Authority();
-    return parseStatus(await this.invoke('update_status', { transactionId }), transactionId);
+    const update = boundRequestId === undefined ? { transactionId } : { transactionId, requestId: boundRequestId };
+    return parseStatus(await this.invoke('update_status', update), transactionId, boundRequestId);
+  }
+
+  /** Reconciles an uncertain Prepare by its original request identity. It never retries Prepare. */
+  public async reconcileRequest(requestId: string): Promise<AionUpdateTransactionStatus> {
+    if (!IDENTIFIER.test(requestId)) throw serviceError('AION_UPDATE_REQUEST_INVALID');
+    await this.requireV3Authority();
+    return parseRequestStatus(await this.invoke('update_status', { requestId }), requestId);
   }
 
   public async boot(launchId: string, challenge: string): Promise<Record<string, unknown>> {
@@ -481,7 +525,8 @@ export class AionUpdateServiceAdapter {
   private async reconcileUncertainExecution(transactionId: string,
     entry: RequestRecord<AionUpdateExecuteResult>): Promise<AionUpdateExecuteResult> {
     try {
-      const result: AionUpdateExecuteResult = { kind: 'reconciled', status: await this.status(transactionId) };
+      const result: AionUpdateExecuteResult = { kind: 'reconciled', status: await this.status(transactionId,
+        this.transactionBindings.get(transactionId)?.requestId) };
       entry.state = 'complete';
       entry.value = result;
       delete entry.error;
@@ -494,8 +539,9 @@ export class AionUpdateServiceAdapter {
   }
 
   private send(request: WindowsUpdateServiceRequest): Promise<unknown> {
+    const requestTimeoutMs = request.command === 'update_prepare' ? this.prepareTimeoutMs : this.requestTimeoutMs;
     return timeout(Promise.resolve().then(() => this.transport.requestUpdate(request)),
-      this.requestTimeoutMs, 'AION_UPDATE_SERVICE_TIMEOUT').catch((error: unknown) => {
+      requestTimeoutMs, 'AION_UPDATE_SERVICE_TIMEOUT').catch((error: unknown) => {
       if (request.command !== 'update_capabilities') this.capabilityRequest = undefined;
       throw error;
     });
@@ -603,6 +649,11 @@ export class AionWindowsUpdateTransactionBridge {
   public async status(transactionId: string): Promise<AionUpdateTransactionStatus> {
     await this.requireAvailable();
     return this.service.status(transactionId);
+  }
+
+  public async reconcileRequest(requestId: string): Promise<AionUpdateTransactionStatus> {
+    await this.requireAvailable();
+    return this.service.reconcileRequest(requestId);
   }
 
   public async boot(launchId: string, challenge: string): Promise<Record<string, unknown>> {

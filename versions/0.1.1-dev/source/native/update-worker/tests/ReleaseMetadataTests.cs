@@ -18,12 +18,12 @@ internal static class ReleaseMetadataTests
     private static JsonObject Provenance(char hash) => new() { ["name"] = "PROVENANCE.json", ["sha256"] = Digest(hash), ["sizeBytes"] = "200" };
     private static JsonObject Payload(string version, ulong sequence, string previousVersion, ulong previousSequence,
         string previousEnvelope, char artifact, char provenance, char previousArtifact, char previousProvenance, ulong issued, ulong expires,
-        string platform, string architecture, string distribution) => new()
+        string platform, string architecture, string distribution, string product = "lnwjud", string sourceRepository = "https://github.com/engasnm111/lnwjud") => new()
     {
-        ["protocol"] = 1, ["product"] = "aion-mcp-gateway", ["policyRevision"] = 1, ["releaseId"] = "release-" + version,
+        ["protocol"] = 1, ["product"] = product, ["policyRevision"] = 1, ["releaseId"] = "release-" + version,
         ["channel"] = "stable", ["platform"] = platform, ["architecture"] = architecture, ["distribution"] = distribution,
         ["version"] = version, ["releaseSequence"] = Wire.Decimal(sequence), ["issuedAt"] = Wire.Decimal(issued), ["notBefore"] = Wire.Decimal(issued), ["expiresAt"] = Wire.Decimal(expires),
-        ["source"] = new JsonObject { ["repository"] = "https://github.com/kobv99/AION-MCP-Gateway", ["commit"] = new string('a', 40), ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main", ["runId"] = "123", ["runAttempt"] = "1" },
+        ["source"] = new JsonObject { ["repository"] = sourceRepository, ["commit"] = new string('a', 40), ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main", ["runId"] = "123", ["runAttempt"] = "1" },
         ["buildEvidence"] = new JsonObject { ["kind"] = "github-artifact-attestation-v1", ["artifactAttestationSha256"] = Digest('1'), ["provenanceAttestationSha256"] = Digest('2'), ["sourceTree"] = "clean" },
         ["artifact"] = Identity(version, artifact, platform, architecture), ["provenance"] = Provenance(provenance),
         ["previous"] = new JsonObject { ["version"] = previousVersion, ["releaseSequence"] = Wire.Decimal(previousSequence), ["envelopeSha256"] = previousEnvelope, ["artifact"] = Identity(previousVersion, previousArtifact, platform, architecture), ["provenance"] = Provenance(previousProvenance) },
@@ -43,7 +43,7 @@ internal static class ReleaseMetadataTests
         private readonly string platform;
         private readonly string architecture;
         private readonly string distribution;
-        internal Fixture(string platform = "win32", string architecture = "x64", string distribution = "windows-nsis")
+        internal Fixture(string platform = "win32", string architecture = "x64", string distribution = "windows-nsis", string authorityRepository = "https://github.com/engasnm111/lnwjud", bool legacyWindowsBaseline = false, string product = "lnwjud")
         {
             this.platform = platform; this.architecture = architecture; this.distribution = distribution;
             var spki = Key.ExportSubjectPublicKeyInfo();
@@ -52,19 +52,27 @@ internal static class ReleaseMetadataTests
                 ["protocol"] = 1, ["revision"] = 1,
                 ["roots"] = new JsonArray(new JsonObject { ["keyId"] = "test-only", ["algorithm"] = "ecdsa-p256-sha256-p1363", ["spkiBase64"] = Convert.ToBase64String(spki), ["spkiSha256"] = ReleaseTrustPolicy.Hash(spki),
                     ["roles"] = new JsonArray("release", "recovery"), ["notBefore"] = "0", ["expiresAt"] = Wire.Decimal(Now + 1_000_000), ["revoked"] = false, ["allowHistoricalRecovery"] = true }),
-                ["authorities"] = new JsonArray(new JsonObject { ["repository"] = "https://github.com/kobv99/AION-MCP-Gateway", ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main",
-                    ["builderWorkflowUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/trusted.yml@" + new string('a', 40), ["builderDigest"] = new string('a', 40),
-                    ["buildConfigUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/ci.yml@refs/heads/main", ["buildConfigDigestRule"] = "source-commit",
+                ["authorities"] = new JsonArray(new JsonObject { ["repository"] = authorityRepository, ["workflow"] = ".github/workflows/ci.yml", ["ref"] = "refs/heads/main",
+                    ["builderWorkflowUri"] = authorityRepository + "/.github/workflows/trusted.yml@" + new string('a', 40), ["builderDigest"] = new string('a', 40),
+                    ["buildConfigUri"] = authorityRepository + "/.github/workflows/ci.yml@refs/heads/main", ["buildConfigDigestRule"] = "source-commit",
                     ["issuer"] = "https://token.actions.githubusercontent.com", ["runnerEnvironment"] = "github-hosted" }),
                 ["verifier"] = new JsonObject { ["version"] = "2.102.0", ["sha256"] = Digest('6'), ["filename"] = "gh.exe" },
                 ["limits"] = new JsonObject { ["maximumValiditySeconds"] = "86400", ["maximumFutureSkewSeconds"] = "300", ["maximumPackageBytes"] = "2147483648", ["maximumProvenanceBytes"] = "1048576" }
             };
-            var original = Payload("5.9.0", 100, "5.8.0", 99, Digest('5'), 'b', 'c', '3', '4', Now - 100_000, Now - 50_000, platform, architecture, distribution);
+            var original = Payload("5.9.0", 100, "5.8.0", 99, Digest('5'), 'b', 'c', '3', '4', Now - 100_000, Now - 50_000, platform, architecture, distribution, product, authorityRepository);
+            var baselineArtifactName = ArtifactName("5.9.0", platform, architecture);
+            if (legacyWindowsBaseline && platform == "win32")
+            {
+                baselineArtifactName = "lnwjud-Setup-5.9.0.exe";
+                original["artifact"]!["name"] = baselineArtifactName;
+            }
             var originalEnvelope = Sign(original);
             Baseline = new RetainedInstallationBaseline(originalEnvelope, ReleaseTrustPolicy.Hash(originalEnvelope), "5.9.0", 100,
-                new ReleaseArtifact(ArtifactName("5.9.0", platform, architecture), Digest('b'), 1000), new ReleaseArtifact("PROVENANCE.json", Digest('c'), 200),
+                new ReleaseArtifact(baselineArtifactName, Digest('b'), 1000), new ReleaseArtifact("PROVENANCE.json", Digest('c'), 200),
                 new ReleaseContracts(Digest('f'), Digest('f'), Digest('f')), Now - 90_000, Digest('7'));
-            Offer = Payload("5.9.1", 101, "5.9.0", 100, Baseline.EnvelopeSha256, 'd', 'e', 'b', 'c', Now - 100, Now + 1000, platform, architecture, distribution);
+            Offer = Payload("5.9.1", 101, "5.9.0", 100, Baseline.EnvelopeSha256, 'd', 'e', 'b', 'c', Now - 100, Now + 1000, platform, architecture, distribution, product, authorityRepository);
+            if (legacyWindowsBaseline && platform == "win32")
+                Offer["previous"]!["artifact"]!["name"] = baselineArtifactName;
         }
         internal byte[] Sign(JsonObject payload) => SignBytes(Wire.Encode(payload));
         internal byte[] SignBytes(byte[] payload, string domain = "lnwjud-update-release-v1\0", DSASignatureFormat format = DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
@@ -102,6 +110,25 @@ internal static class ReleaseMetadataTests
             Check(refused, "strict authority/verifier policy rejects ambiguous or malformed configuration");
         }
         var accepted = fixture.Verify();
+        var currentLegacyArtifactAlias = (JsonObject)fixture.Offer.DeepClone();
+        currentLegacyArtifactAlias["artifact"]!["name"] = "lnwjud-Setup-5.9.1.exe";
+        Check(fixture.Verify(fixture.Sign(currentLegacyArtifactAlias)) is ReleaseMetadataVerification.Authenticated,
+            "legacy V1 product and source identity retain the signed historical Windows artifact name");
+        var currentAionAliasRefused = false;
+        try
+        {
+            ReleaseMetadataVerifier.CheckIdentity(new ReleaseArtifact("lnwjud-Setup-5.9.1.exe", Digest('d'), 1000),
+                "AION-MCP-Gateway-Setup-5.9.1.exe", new ReleaseArtifact("PROVENANCE.json", Digest('e'), 200),
+                ReleaseTrustPolicy.Parse(Wire.Encode(fixture.Policy)));
+        }
+        catch (Refusal error) when (error.Reason == "RELEASE_ARTIFACT_IDENTITY_INVALID") { currentAionAliasRefused = true; }
+        Check(currentAionAliasRefused, "the current AION Windows filename contract rejects the historical prefix by default");
+        using (var historicalFixture = new Fixture(legacyWindowsBaseline: true))
+        {
+            var historicalResult = historicalFixture.Verify();
+            Check(historicalResult is ReleaseMetadataVerification.Authenticated,
+                "the historical Windows prefix is accepted only when it exactly matches the signed retained baseline artifact: " + historicalResult);
+        }
         Check(accepted is ReleaseMetadataVerification.Authenticated, "metadata positive " + accepted);
         var metadata = ((ReleaseMetadataVerification.Authenticated)accepted).Metadata;
         Check(metadata.HistoricalPreviousEligibilityOnly && metadata.Receipt.ExpectedGeneration == 4 && metadata.Receipt.ExpectedRevision == 6, "metadata receipt bound to snapshot with recovery eligibility only");
@@ -202,7 +229,7 @@ internal static class ReleaseMetadataTests
             var releaseBytes = fixture.Sign(release);
             var layout = new JsonObject
             {
-                ["protocol"] = 1, ["product"] = "aion-mcp-gateway", ["policyRevision"] = 1,
+                ["protocol"] = 1, ["product"] = "lnwjud", ["policyRevision"] = 1,
                 ["releaseId"] = release["releaseId"]!.DeepClone(), ["channel"] = "stable", ["platform"] = "win32",
                 ["architecture"] = "x64", ["distribution"] = "windows-nsis", ["version"] = "5.9.1",
                 ["releaseSequence"] = "101", ["releaseEnvelopeSha256"] = ReleaseTrustPolicy.Hash(releaseBytes),
@@ -343,7 +370,7 @@ internal static class ReleaseMetadataTests
             node => node["roots"]![0]!["roles"] = new JsonArray("release"), node => node["roots"]![0]!["notBefore"] = Wire.Decimal(Now + 1),
             node => node["roots"]![0]!["expiresAt"] = Wire.Decimal(Now), node => {
                 node["authorities"]![0]!["ref"] = "refs/heads/dev";
-                node["authorities"]![0]!["buildConfigUri"] = "https://github.com/kobv99/AION-MCP-Gateway/.github/workflows/ci.yml@refs/heads/dev";
+                node["authorities"]![0]!["buildConfigUri"] = "https://github.com/engasnm111/lnwjud/.github/workflows/ci.yml@refs/heads/dev";
             }
         })
         {
@@ -432,7 +459,7 @@ internal static class ReleaseMetadataTests
         var result = ReleaseMetadataVerifier.VerifyOffer(candidate, policy, Schema, baseline, snapshot, time);
         Check(result is ReleaseMetadataVerification.Authenticated, "actual Node to .NET metadata interoperability " + result);
         Check(ReleaseMetadataVerifier.VerifyOffer(candidate, ReleaseTrustPolicy.Embedded(), Schema, baseline, snapshot, time)
-            is ReleaseMetadataVerification.Refused { Reason: "RELEASE_KEY_UNTRUSTED" }, "Node disposable fixture cannot enter production policy");
+            is ReleaseMetadataVerification.Refused { Reason: "RELEASE_TRUST_UNCONFIGURED" }, "Node disposable fixture cannot enter unconfigured production policy");
         var changed = candidate.ToArray(); changed[^3] ^= 1;
         Check(ReleaseMetadataVerifier.VerifyOffer(changed, policy, Schema, baseline, snapshot, time) is ReleaseMetadataVerification.Refused, "changed Node envelope refused");
         if (fixture.TryGetProperty("malformedCases", out var malformed))

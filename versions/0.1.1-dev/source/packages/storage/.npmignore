@@ -1,0 +1,7 @@
+# Test-only native migration bridge and its harness compiler configuration must not ship in the storage package.
+src/native-migration-test-bridge.ts
+tsconfig.native-migration-test-bridge.json
+
+# Disposable local test outputs are not package contents.
+.local-test-builds/
+dist/.local-test-builds/

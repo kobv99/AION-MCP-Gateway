@@ -29,7 +29,22 @@ import { AUDIT_CALL_HISTORY_PAGING_MIGRATION_SQL } from './migrations/audit-call
 import { GOAL_CONTRACT_COMPATIBILITY_MIGRATION_SQL, configureGoalContractConnection } from './goal-contract-compatibility.js';
 import { GOAL_EVENTS_MIGRATION_SQL } from './migrations/goal-events-migration.js';
 
+export interface SqliteMigrationProvenance {
+  readonly transactionId: string;
+  readonly requestId: string;
+  readonly bindingSha256: string;
+  readonly executionAttemptId: string;
+  readonly migrationOwnerAttemptId: string;
+  readonly migrationOwnerProcessId: number;
+  readonly executorIdentity: string;
+  readonly migrationRegistrySha256: string;
+  readonly schemaMappingSha256: string;
+  readonly sourceSchema: number;
+  readonly targetSchema: number;
+}
+
 export interface SqliteDatabaseOptions {
+  readonly migrationProvenance?: SqliteMigrationProvenance;
   readonly backupDirectory?: string;
   readonly platform?: NodeJS.Platform;
   readonly arch?: string;
@@ -56,6 +71,44 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 `;
+
+/**
+ * Ordered application migrations. Keep this as the single source of truth for
+ * both normal database startup and update-generation migration qualification.
+ */
+export const APPLICATION_MIGRATIONS: readonly Migration[] = [
+  { id: '001_initial', sql: INITIAL_MIGRATION_SQL },
+  { id: '002_audit', sql: AUDIT_MIGRATION_SQL },
+  { id: '003_checkpoints', sql: CHECKPOINT_MIGRATION_SQL },
+  { id: '004_audit_scope', sql: AUDIT_SCOPE_MIGRATION_SQL },
+  { id: '005_workspace_archive', sql: WORKSPACE_ARCHIVE_MIGRATION_SQL },
+  { id: '006_goal_continuation', sql: GOAL_CONTINUATION_MIGRATION_SQL },
+  { id: '007_scheduled_continuations', sql: SCHEDULED_CONTINUATION_MIGRATION_SQL },
+  { id: '008_scheduled_continuation_session_fence', sql: SCHEDULED_CONTINUATION_SESSION_FENCE_MIGRATION_SQL },
+  { id: '009_scheduled_continuation_same_task_reschedule', sql: SCHEDULED_CONTINUATION_RESCHEDULE_MIGRATION_SQL },
+  { id: '010_goal_lease_repair', sql: GOAL_LEASE_REPAIR_MIGRATION_SQL },
+  { id: '011_goal_live_continuation_lease_quarantine', sql: GOAL_LIVE_CONTINUATION_LEASE_QUARANTINE_MIGRATION_SQL },
+  { id: '012_retire_auto_machine_roots', sql: RETIRE_AUTO_MACHINE_ROOTS_MIGRATION_SQL },
+  { id: '013_goal_cancellation', sql: GOAL_CANCELLATION_MIGRATION_SQL },
+  { id: '014_goal_tracked_tasks', sql: GOAL_TRACKED_TASKS_MIGRATION_SQL },
+  { id: '015_agent_swarm', sql: AGENT_SWARM_MIGRATION_SQL },
+  { id: '016_recurring_scheduled_continuation', sql: RECURRING_SCHEDULED_CONTINUATION_MIGRATION_SQL },
+  { id: '017_goal_ponytail_mode', sql: GOAL_PONYTAIL_MODE_MIGRATION_SQL },
+  { id: '018_goal_v5_orchestration', sql: GOAL_V5_ORCHESTRATION_MIGRATION_SQL },
+  { id: '019_native_automation', sql: NATIVE_AUTOMATION_MIGRATION_SQL },
+  { id: '020_goal_resume_context', sql: GOAL_RESUME_CONTEXT_MIGRATION_SQL },
+  { id: '021_engineering_harness', sql: ENGINEERING_HARNESS_MIGRATION_SQL },
+  { id: '022_workflow_metadata', sql: WORKFLOW_METADATA_MIGRATION_SQL },
+  { id: '023_call_observability', sql: CALL_OBSERVABILITY_MIGRATION_SQL },
+  { id: '024_audit_call_history_paging', sql: AUDIT_CALL_HISTORY_PAGING_MIGRATION_SQL },
+  { id: '025_goal_contract_compatibility', sql: GOAL_CONTRACT_COMPATIBILITY_MIGRATION_SQL },
+  { id: '026_goal_events', sql: GOAL_EVENTS_MIGRATION_SQL },
+];
+
+export const APPLICATION_DATA_SCHEMA_VERSION = APPLICATION_MIGRATIONS.reduce((highest, migration) => {
+  const match = /^(\d+)(?:_|$)/.exec(migration.id);
+  return match === null ? highest : Math.max(highest, Number(match[1]));
+}, 0);
 
 const CANONICAL_FILE_IDENTITY_CHECK_INTERVAL_MS = 1_000;
 const RESTORE_CLAIM_PREFIX = 'restore-pending.json.claim-';
@@ -92,34 +145,7 @@ export class SqliteDatabase {
 
   private initializeSchema(): void {
     this._connection.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY NOT NULL);');
-    this.applyMigrations([
-      { id: '001_initial', sql: INITIAL_MIGRATION_SQL },
-      { id: '002_audit', sql: AUDIT_MIGRATION_SQL },
-      { id: '003_checkpoints', sql: CHECKPOINT_MIGRATION_SQL },
-      { id: '004_audit_scope', sql: AUDIT_SCOPE_MIGRATION_SQL },
-      { id: '005_workspace_archive', sql: WORKSPACE_ARCHIVE_MIGRATION_SQL },
-      { id: '006_goal_continuation', sql: GOAL_CONTINUATION_MIGRATION_SQL },
-      { id: '007_scheduled_continuations', sql: SCHEDULED_CONTINUATION_MIGRATION_SQL },
-      { id: '008_scheduled_continuation_session_fence', sql: SCHEDULED_CONTINUATION_SESSION_FENCE_MIGRATION_SQL },
-      { id: '009_scheduled_continuation_same_task_reschedule', sql: SCHEDULED_CONTINUATION_RESCHEDULE_MIGRATION_SQL },
-      { id: '010_goal_lease_repair', sql: GOAL_LEASE_REPAIR_MIGRATION_SQL },
-      { id: '011_goal_live_continuation_lease_quarantine', sql: GOAL_LIVE_CONTINUATION_LEASE_QUARANTINE_MIGRATION_SQL },
-      { id: '012_retire_auto_machine_roots', sql: RETIRE_AUTO_MACHINE_ROOTS_MIGRATION_SQL },
-      { id: '013_goal_cancellation', sql: GOAL_CANCELLATION_MIGRATION_SQL },
-      { id: '014_goal_tracked_tasks', sql: GOAL_TRACKED_TASKS_MIGRATION_SQL },
-      { id: '015_agent_swarm', sql: AGENT_SWARM_MIGRATION_SQL },
-      { id: '016_recurring_scheduled_continuation', sql: RECURRING_SCHEDULED_CONTINUATION_MIGRATION_SQL },
-      { id: '017_goal_ponytail_mode', sql: GOAL_PONYTAIL_MODE_MIGRATION_SQL },
-      { id: '018_goal_v5_orchestration', sql: GOAL_V5_ORCHESTRATION_MIGRATION_SQL },
-      { id: '019_native_automation', sql: NATIVE_AUTOMATION_MIGRATION_SQL },
-      { id: '020_goal_resume_context', sql: GOAL_RESUME_CONTEXT_MIGRATION_SQL },
-      { id: '021_engineering_harness', sql: ENGINEERING_HARNESS_MIGRATION_SQL },
-      { id: '022_workflow_metadata', sql: WORKFLOW_METADATA_MIGRATION_SQL },
-      { id: '023_call_observability', sql: CALL_OBSERVABILITY_MIGRATION_SQL },
-      { id: '024_audit_call_history_paging', sql: AUDIT_CALL_HISTORY_PAGING_MIGRATION_SQL },
-      { id: '025_goal_contract_compatibility', sql: GOAL_CONTRACT_COMPATIBILITY_MIGRATION_SQL },
-      { id: '026_goal_events', sql: GOAL_EVENTS_MIGRATION_SQL },
-    ]);
+    this.applyMigrations(APPLICATION_MIGRATIONS);
   }
 
   private ensureDirectory(): void {
@@ -224,7 +250,10 @@ export class SqliteDatabase {
       const existing = this.connection.prepare('SELECT id FROM schema_migrations WHERE id = ?').get(migration.id);
       return !this.hasMigrationId(existing, migration.id);
     });
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+      this.persistMigrationProvenance(true);
+      return;
+    }
 
     this.backupBeforeFirstPendingMigration();
     this.connection.exec('BEGIN;');
@@ -255,6 +284,7 @@ export class SqliteDatabase {
           throw error;
         }
       }
+      this.persistMigrationProvenance(true);
       this.connection.exec('COMMIT;');
       outerTransactionOpen = false;
     } finally {
@@ -266,6 +296,30 @@ export class SqliteDatabase {
         }
       }
     }
+  }
+
+  private persistMigrationProvenance(allowCreate: boolean): void {
+    const provenance = this.options.migrationProvenance;
+    if (provenance === undefined) return;
+    const table = this.connection.prepare(
+      "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'aion_update_migration_provenance'",
+    ).get();
+    if (table === undefined) {
+      if (!allowCreate) throw new Error('AION_UPDATE_MIGRATION_PROVENANCE_MISSING');
+      this.connection.exec('CREATE TABLE aion_update_migration_provenance (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), contract_json TEXT NOT NULL);');
+    }
+    const expected = JSON.stringify(provenance);
+    const existing = this.connection.prepare(
+      'SELECT contract_json FROM aion_update_migration_provenance WHERE singleton = 1',
+    ).get() as { contract_json?: unknown } | undefined;
+    if (existing === undefined) {
+      if (!allowCreate) throw new Error('AION_UPDATE_MIGRATION_PROVENANCE_MISSING');
+      this.connection.prepare(
+        'INSERT INTO aion_update_migration_provenance (singleton, contract_json) VALUES (1, ?)',
+      ).run(expected);
+      return;
+    }
+    if (existing.contract_json !== expected) throw new Error('AION_UPDATE_MIGRATION_PROVENANCE_MISMATCH');
   }
 
   private backupBeforeFirstPendingMigration(): void {

@@ -108,7 +108,8 @@ internal sealed partial class WindowsServiceUpdateRuntime
     }
 
     private void StartDesktop(NativeDesktopSession desktop, string slot, WindowsBaselineLayout layout,
-        DataGeneration data, string? version, UpdateTransactionJournal? transaction, bool previous)
+        DataGeneration data, string? version, UpdateTransactionJournal? transaction, bool previous,
+        bool advanceTransaction = true)
     {
         if (desktop.Cancelled || desktop.OwnerGone() || installed is null || eligibility is null || slot is not ("A" or "B"))
             throw new Refusal("UPDATE_DESKTOP_OWNER_UNAVAILABLE");
@@ -148,7 +149,8 @@ internal sealed partial class WindowsServiceUpdateRuntime
                     var writer = transaction is null ? eligibility.BeforeKnownWriterDispatch(installed.OwnerSid) : Guid.NewGuid().ToString("D");
                     desktop.Witness = NativeUpdateWriterWitness.Capture(writer, checked((int)pid), jobName, image, layout.Application);
                     desktop.Registered = transaction is null;
-                    if (transaction is not null && !(previous && transaction.Phase == UpdateTransactionPhase.PreviousStarted))
+                    if (advanceTransaction && transaction is not null
+                        && !(previous && transaction.Phase == UpdateTransactionPhase.PreviousStarted))
                         _ = Advance(transaction, previous ? UpdateTransactionPhase.PreviousStarted : UpdateTransactionPhase.TrialStarted);
                 }, jobName, standardInput: desktop.Pipes.Input.DangerousGetHandle(), interactive: !desktop.Node, ownership: ownership);
         }

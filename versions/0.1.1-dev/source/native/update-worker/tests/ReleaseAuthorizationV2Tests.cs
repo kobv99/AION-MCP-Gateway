@@ -177,7 +177,8 @@ internal static class ReleaseAuthorizationV2Tests
                 release["buildEvidence"]!["artifactAttestationSha256"] = ReleaseTrustPolicy.Hash(artifactBundle);
                 release["buildEvidence"]!["provenanceAttestationSha256"] = ReleaseTrustPolicy.Hash(provenanceBundle);
             });
-            var installerPath = Path.Combine(authenticatedDirectory, "AION-MCP-Gateway-Setup-5.9.1.exe");
+            var artifactName = ReleaseValues.Text(update.Payload.GetProperty("release").GetProperty("artifact"), "name");
+            var installerPath = Path.Combine(authenticatedDirectory, artifactName);
             var bundlePath = Path.Combine(authenticatedDirectory, "artifact.bundle.json");
             File.WriteAllBytes(Path.Combine(authenticatedDirectory, "RELEASE.json"), signed);
             File.WriteAllBytes(installerPath, installer);
@@ -191,7 +192,7 @@ internal static class ReleaseAuthorizationV2Tests
                 Check(package.Metadata.PreviousIdentitySha256 == first.IdentitySha256,
                     "signed package preflight binds accepted predecessor");
                 package.Files.RecheckAll();
-                Check(package.Files.AbsolutePath("AION-MCP-Gateway-Setup-5.9.1.exe") == installerPath,
+                Check(package.Files.AbsolutePath(artifactName) == installerPath,
                     "signed package preflight pins installed artifact path");
             }
             File.WriteAllBytes(installerPath, Wire.Utf8.GetBytes("signed update installer byte!"));
@@ -238,7 +239,8 @@ internal static class ReleaseAuthorizationV2Tests
                 ["payload"] = Convert.ToBase64String(bytes), ["signature"] = Convert.ToBase64String(baselineSignature),
             });
             File.WriteAllBytes(Path.Combine(baselineDirectory, "RELEASE.json"), signed);
-            var installerPath = Path.Combine(baselineDirectory, "AION-MCP-Gateway-Setup-5.9.0.exe");
+            var baselineArtifactName = release["artifact"]!["name"]!.GetValue<string>();
+            var installerPath = Path.Combine(baselineDirectory, baselineArtifactName);
             File.WriteAllBytes(installerPath, installer);
             File.WriteAllBytes(Path.Combine(baselineDirectory, "PROVENANCE.json"), provenance);
             File.WriteAllBytes(Path.Combine(baselineDirectory, "artifact.bundle.json"), artifactBundle);
@@ -247,7 +249,7 @@ internal static class ReleaseAuthorizationV2Tests
             {
                 Check(verifiedPackage.Authorization.EnvelopeSha256 == ReleaseTrustPolicy.Hash(signed),
                     "native baseline enrollment pins the signed v2 envelope");
-                Check(verifiedPackage.Files.AbsolutePath("AION-MCP-Gateway-Setup-5.9.0.exe") == installerPath,
+                Check(verifiedPackage.Files.AbsolutePath(baselineArtifactName) == installerPath,
                     "native baseline enrollment pins the original installer");
                 verifiedPackage.Files.RecheckAll();
             }

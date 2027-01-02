@@ -113,7 +113,8 @@ internal static class ReleaseAuthorizationV2
         var provenance = SignedRelease.Identity(release.GetProperty("provenance"));
         var expected = ReleaseMetadataVerifier.ExpectedArtifactName(ReleaseValues.Text(release, "platform"), ReleaseValues.Text(release, "architecture"),
             ReleaseValues.Text(release, "distribution"), ReleaseValues.Text(release, "version"));
-        ReleaseMetadataVerifier.CheckIdentity(artifact, expected, provenance, policy);
+        ReleaseMetadataVerifier.CheckIdentity(artifact, expected, provenance, policy,
+            allowHistoricalWindowsAlias: ReleaseMetadataVerifier.IsLegacyV1WindowsArtifactContract(release));
         return ReleaseTrustPolicy.Hash(ReleaseSchema.Identity().EncodeReleaseIdentity(Wire.Utf8.GetBytes(release.GetRawText())));
     }
 

@@ -90,6 +90,17 @@ internal static class ServicePipeSecurity
             ?? throw new IOException("SERVICE_TEST_USER_UNAVAILABLE");
         return CreateServerCore(pipeName, firstInstance, PipeSecurityDescriptor + $"(A;;GA;;;{sid})");
     }
+    internal static NamedPipeServerStream CreateQualificationTestServer(string pipeName, bool firstInstance,
+        string qualificationServiceSid)
+    {
+        // A restricted service token must satisfy both its account SID and its service SID
+        // in the DACL. Authenticated clients receive data access without pipe-instance rights.
+        var serviceSid = new System.Security.Principal.SecurityIdentifier(qualificationServiceSid).Value;
+        if (!serviceSid.StartsWith("S-1-5-80-", StringComparison.Ordinal))
+            throw new IOException("QUALIFICATION_SERVICE_SID_INVALID");
+        return CreateServerCore(pipeName, firstInstance,
+            PipeSecurityDescriptor + $"(A;;GA;;;S-1-5-19)(A;;GA;;;{serviceSid})");
+    }
 #endif
 
     private static NamedPipeServerStream CreateServerCore(string pipeName, bool firstInstance, string securityDescriptor)
